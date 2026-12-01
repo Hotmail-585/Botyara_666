@@ -1,0 +1,83 @@
+/* Раскладка «приложением» на ПК: страница не прокручивается, карточки лежат в несколько колонок,
+   длинные списки и формы прокручиваются внутри своей карточки. На телефоне всё как раньше. */
+@media (min-width: 900px) and (min-height: 540px) {
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  .topbar { flex: none; }
+  body.cab-wide .topbar .wrap, main.wrap.wide-cab, main.wrap.wide { max-width: 1680px; }
+  main.wrap.wide-cab, main.wrap.wide { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 14px; padding-bottom: 12px; }
+  main.wrap.wide-cab > .view:not([hidden]), main.wrap.wide > .view:not([hidden]) { flex: 1 1 auto; min-height: 0; }
+  #view-dashboard { grid-template-rows: minmax(0, 1fr); }
+  .cab { height: 100%; min-height: 0; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; }
+  .side { position: static; top: auto; max-height: 100%; }
+  .content { height: 100%; min-height: 0; overflow: hidden; }
+
+  .panel:not([hidden]) {
+    height: 100%; overflow-y: auto; align-content: start; gap: 14px; padding: 2px 6px 6px 0; scrollbar-width: thin;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  }
+  .panel > .pagehead, .panel > .hint-card, .panel > .sumgrid, .panel > .ov-foot, .panel > .span2 { grid-column: 1 / -1; }
+  .pagehead { margin-bottom: 0; }
+  .panel > .card { align-self: start; min-width: 0; }
+
+  /* Карточка со списком и формой: список слева (прокручивается), форма справа */
+  .panel > .card:has(> .editor) {
+    display: grid; grid-column: 1 / -1; column-gap: 22px; row-gap: 0; align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "head head" "info info" "list form";
+  }
+  .panel > .card:has(> .editor) > h2, .panel > .card:has(> .editor) > .row:first-child { grid-area: head; }
+  .panel > .card:has(> .editor) > details.info { grid-area: info; }
+  .panel > .card:has(> .editor) > ul, .panel > .card:has(> .editor) > ol, .panel > .card:has(> .editor) > .empty { grid-area: list; min-width: 0; }
+  .panel > .card:has(> .editor) > .editor { grid-area: form; margin-top: 0; }
+  .panel > .card:has(> .editor) > ul.list, .panel > .card:has(> .editor) > ol.list { max-height: calc(100vh - 300px); overflow-y: auto; scrollbar-width: thin; padding-right: 4px; }
+  #filtersForm { grid-column: 1 / -1; }
+  .panel > .card > ol.list, .panel > .card > ul.list { max-height: clamp(160px, calc(100vh - 560px), 420px); overflow-y: auto; scrollbar-width: thin; padding-right: 4px; }
+  .panel .toplist { max-height: calc(100vh - 380px); overflow-y: auto; scrollbar-width: thin; }
+  #panel-overview .toplist { max-height: none; }
+  .panel .list { scrollbar-width: thin; }
+}
+@media (min-width: 900px) and (min-height: 540px) and (max-width: 1180px) {
+  .panel:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Вкладки внутри карточки (фильтры) */
+.ftabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; }
+.ftab { appearance: none; display: inline-flex; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); font: inherit; font-weight: 700; font-size: .85rem; padding: 7px 13px; border-radius: 999px; cursor: pointer; }
+.ftab:hover { color: var(--text); }
+.ftab[aria-selected="true"] { color: #fff; border-color: var(--accent); background: rgba(255, 45, 58, .16); box-shadow: 0 0 16px rgba(255, 45, 58, .2); }
+.ftab .dot { width: 8px; height: 8px; }
+.fblock[hidden] { display: none; }
+.fblock { border-top: 0; margin-top: 8px; }
+
+/* Обзор: слева состояние и плитки, справа топ по очкам */
+@media (min-width: 900px) and (min-height: 540px) {
+  .ov-hero { min-height: 112px; }
+  #panel-overview:not([hidden]) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  #panel-overview > .ov-hero, #panel-overview > .hint-card, #panel-overview > .sumgrid { grid-column: 1; }
+  #panel-overview > .sumgrid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  #panel-overview > .card:not(.ov-hero):not(.hint-card) { grid-column: 2; grid-row: 2 / span 4; align-self: stretch; }
+  #panel-overview > .card:not(.ov-hero):not(.hint-card) .toplist { overflow-y: auto; }
+  #panel-filters > .hint-card { grid-column: auto; }
+  #panel-filters > .card:first-of-type { min-height: 0; }
+}
+@media (min-width: 900px) and (min-height: 540px) and (max-width: 1180px) {
+  #panel-overview:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  #panel-overview > .card:not(.ov-hero):not(.hint-card) { grid-column: 1; grid-row: auto; }
+}
+
+/* Моменты стрима: слева настройки и ошибка, справа список клипов */
+@media (min-width: 900px) and (min-height: 540px) {
+  #panel-clips:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); grid-template-rows: auto auto auto minmax(0, 1fr); }
+  #panel-clips > .card:not(.span2):not(.hint-card), #panel-clips > .hint-card { grid-column: 1; }
+  #panel-clips > .span2 { grid-column: 2; grid-row: 2 / span 3; align-self: stretch; display: flex; flex-direction: column; min-height: 0; }
+  #panel-clips .cliplist { overflow-y: auto; min-height: 0; scrollbar-width: thin; padding-right: 4px; }
+}
+@media (min-width: 900px) and (min-height: 540px) and (max-width: 1180px) {
+  #panel-clips:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  #panel-clips > .span2, #panel-clips > .card { grid-column: 1; grid-row: auto; }
+}
+#panel-clips .grid3 { grid-template-columns: 1fr 1fr; }
+#panel-clips ul.cliplist { padding-left: 0; }
+.clipact a.btn { text-decoration: none; text-align: center; }
+@media (max-width: 700px) { .clipitem { grid-template-columns: 104px minmax(0, 1fr); } .clipact { grid-column: 1 / -1; } }

@@ -9,6 +9,7 @@ import { config } from './config.js';
 import { ERR, errText } from './errors.js';
 import { initFx, nextFx, FX } from './fx.js';
 import { initCabinetExtras, resetExtras, showPolls, showSummaries } from './extras.js';
+import { initClips, resetClips, renderClipSettings, clipModeText, showClips, clipsAvailable } from './clips.js';
 import { CHANGELOG } from './changelog.js';
 import { initMusic, consumeMusicReturn } from './music-ui.js';
 import { QUICK, answer as assistAnswer } from './assistant.js';
@@ -32,7 +33,7 @@ const PRED_STATE_KEY = 'twitch_pred_state';
 const TAB_KEY = 'bot_tab';
 const BASE_TITLE = document.title;
 const PANEL_KEY = 'bot_panel';
-const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'filters', 'games', 'points', 'pred', 'polls', 'summaries', 'shop', 'music', 'mods'];
+const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'filters', 'games', 'points', 'pred', 'polls', 'summaries', 'clips', 'shop', 'music', 'mods'];
 const ADMIN_TICK_MS = 15 * 1000;
 const PERM_HINT = 'Сервер отклонил действие. Проверьте, что бот обновлён до последней версии (файл database.rules.json) и что ваш ник есть в ADMINS бота.';
 const LIMIT_FIELDS = [
@@ -123,7 +124,7 @@ function showView(name) {
   $('tabs').hidden = !(inCabinet && S?.isAdmin && S?.nick);
   $('main').classList.toggle('wide', name === 'admin');
   $('main').classList.toggle('wide-cab', name === 'dashboard');
-  document.body.classList.toggle('cab-wide', name === 'dashboard');
+  document.body.classList.toggle('cab-wide', name === 'dashboard' || name === 'admin');
   renderTabs();
   renderChanBar();
 }
@@ -1133,6 +1134,7 @@ function stopExtras() {
   try { S.unsubStats?.(); } catch { /* */ }
   S.unsubPurchases = S.unsubPoints = S.unsubPred = S.unsubStats = null;
   resetExtras();
+  resetClips();
   S.statsData = undefined;
   S.statsFor = null;
   S.predLink = undefined;
@@ -1414,7 +1416,58 @@ function renderAdmin(parts = new Set(['status', 'alerts', 'channels', 'limits'])
   if (parts.has('alerts')) renderAlerts();
   if (parts.has('channels')) renderAdminChannels();
   if (parts.has('limits')) renderLimits();
+  renderKpis();
   updateNotifyButton();
+}
+
+// ---- плитки сверху админ-панели ----
+let admChip = 'all';
+let admSort = 'activity';
+
+function kpi(label, value, sub, cls, bar) {
+  return el('div', { class: 'kpi' + (cls ? ' ' + cls : '') }, [
+    el('div', { class: 'kpi-label', text: label }),
+    el('div', { class: 'kpi-value', text: value }),
+    el('div', { class: 'kpi-sub', text: sub || '' }),
+    Number.isFinite(bar) ? el('div', { class: 'kpi-bar' }, [el('i', { style: `width:${Math.max(2, Math.min(100, Math.round(bar * 100)))}%` })]) : null,
+  ]);
+}
+
+function renderKpis() {
+  const A = S?.admin;
+  const box = $('admKpi');
+  if (!A || !box) return;
+  box.replaceChildren();
+  const st = A.status;
+  const now = serverNow();
+  if (!st) { box.append(kpi('Бот', A.loaded.status ? 'нет данных' : '…', '', 'warn')); return; }
+  const online = botOnline(st, now);
+  const tw = st.twitch || {};
+  const c = st.channels || {};
+  const lim = st.limits || {};
+  const h = st.henrik || {};
+  const rows = A.loaded.channels ? buildAdminRows(A.channels, A.stats, A.blocked) : [];
+  const msgs = rows.reduce((n, r) => n + (r.stat.messages || 0), 0);
+  const ranks = rows.reduce((n, r) => n + (r.stat.rank || 0), 0);
+  const al = alertsOf(st);
+  const bad = al.filter((a) => a.level !== 'info').length;
+
+  box.append(
+    kpi('Бот', online ? 'онлайн' : 'не отвечает', online && Number.isFinite(st.startedAt) ? 'без перезапуска ' + formatDuration(now - st.startedAt) : (Number.isFinite(st.heartbeatAt) ? 'сигнал ' + formatAgo(now - st.heartbeatAt) : ''), online ? 'ok' : 'bad'),
+    kpi('Twitch', tw.connected ? 'подключён' : 'нет связи', Number.isFinite(tw.lastDisconnectAt) ? 'разрыв ' + formatAgo(now - tw.lastDisconnectAt) : 'разрывов не было', tw.connected ? 'ok' : 'bad'),
+    kpi('Каналы', `${c.total ?? 0}${lim.maxChannels ? ' / ' + lim.maxChannels : ''}`, `работают ${c.enabled ?? 0} · блок ${c.blocked ?? 0}`, '', lim.maxChannels ? (c.total || 0) / lim.maxChannels : null),
+    kpi('Сообщений в чатах', msgs.toLocaleString('ru-RU'), `команд !rank: ${ranks.toLocaleString('ru-RU')}`),
+    kpi('HenrikDev', `${h.requestsHour ?? 0} / час`, `ошибок за час ${h.errorsHour ?? 0} · за сутки ${h.requestsDay ?? 0} запросов`, (h.errorsHour || 0) > 5 ? 'warn' : '', Number.isFinite(h.remaining) && Number.isFinite(h.limit) && h.limit ? h.remaining / h.limit : null),
+    kpi('Оповещения', String(bad), bad ? 'требуют внимания' : 'всё спокойно', bad ? 'warn' : 'ok'),
+  );
+  const n = $('admAlertN');
+  n.hidden = !bad;
+  n.textContent = String(bad);
+}
+
+function setAdmTab(name) {
+  for (const t of document.querySelectorAll('[data-atab]')) t.setAttribute('aria-selected', String(t.dataset.atab === name));
+  for (const p of document.querySelectorAll('[data-apane]')) p.hidden = p.dataset.apane !== name;
 }
 
 function kvRow(grid, label, value) {
@@ -1536,6 +1589,8 @@ const STATUS_VIEW = {
   blocked: ['Заблокирован', 'bad'],
 };
 
+const ADM_CHIPS = [['all', 'Все'], ['active', 'Работают'], ['off', 'Выключены'], ['blocked', 'Заблокированы']];
+
 function renderAdminChannels() {
   const A = S.admin;
   const list = $('chanList');
@@ -1544,57 +1599,64 @@ function renderAdminChannels() {
 
   const rows = buildAdminRows(A.channels, A.stats, A.blocked);
   $('chanCount').textContent = `(${rows.length})`;
-  const q = A.filter.trim().toLowerCase();
-  const shown = q ? rows.filter((r) => r.nick.includes(q)) : rows;
   const now = serverNow();
+
+  const inChip = (r) => admChip === 'all' || (admChip === 'active' && r.status === 'active') || (admChip === 'off' && (r.status === 'off' || r.status === 'auto-off')) || (admChip === 'blocked' && r.status === 'blocked');
+  const chips = $('admChips');
+  chips.replaceChildren();
+  for (const [key, label] of ADM_CHIPS) {
+    const count = rows.filter((r) => key === 'all' || (key === 'active' && r.status === 'active') || (key === 'off' && (r.status === 'off' || r.status === 'auto-off')) || (key === 'blocked' && r.status === 'blocked')).length;
+    chips.append(el('button', { class: 'ftab', type: 'button', role: 'tab', 'aria-selected': String(admChip === key), onclick: () => { admChip = key; renderAdminChannels(); } }, [el('span', { text: label }), el('span', { class: 'cnt', text: String(count) })]));
+  }
+
+  const q = A.filter.trim().toLowerCase();
+  const shown = rows.filter((r) => inChip(r) && (!q || r.nick.includes(q)));
+  const by = {
+    activity: (x, y) => (y.stat.lastMessageAt || 0) - (x.stat.lastMessageAt || 0),
+    messages: (x, y) => (y.stat.messages || 0) - (x.stat.messages || 0),
+    nick: (x, y) => x.nick.localeCompare(y.nick),
+  }[admSort] || (() => 0);
+  shown.sort(by);
+  const maxMsgs = Math.max(1, ...rows.map((r) => r.stat.messages || 0));
 
   for (const r of shown) {
     const [label, cls] = STATUS_VIEW[r.status];
-    const head = el('div', { class: 'chan-head' }, [
-      /^[a-z0-9_]{3,25}$/.test(r.nick)
-        ? el('a', { href: `https://www.twitch.tv/${r.nick}`, target: '_blank', rel: 'noopener', text: r.nick })
-        : el('span', { text: r.nick }),
-      el('span', { class: 'pill ' + cls, text: label }),
+    const nameEl = /^[a-z0-9_]{3,25}$/.test(r.nick)
+      ? el('a', { href: `https://www.twitch.tv/${r.nick}`, target: '_blank', rel: 'noopener', text: r.nick })
+      : el('span', { text: r.nick });
+    const live = r.stat.lastMessageAt && now - r.stat.lastMessageAt < 10 * 60 * 1000;
+    const activity = r.stat.lastMessageAt ? 'чат ' + formatAgo(now - r.stat.lastMessageAt) : 'чат молчит';
+    const metrics = el('div', { class: 'chan-metrics' }, [
+      el('span', { text: `💬 ${(r.stat.messages || 0).toLocaleString('ru-RU')}` }),
+      el('span', { text: `!rank ${r.stat.rank || 0}` }),
+      el('span', { text: `команд ${r.commands}` }),
+      el('span', { text: `авто ${r.timers}` }),
+      el('span', { class: live ? 'hot' : '', text: activity }),
     ]);
-    const activity = r.stat.lastMessageAt
-      ? `последнее сообщение в чате ${formatAgo(now - r.stat.lastMessageAt)}`
-      : 'сообщений в чате ещё не было';
     const main = el('div', { class: 'item-main' }, [
-      head,
+      el('div', { class: 'chan-head' }, [nameEl, el('span', { class: 'pill ' + cls, text: label })]),
       el('div', { class: 'chan-meta', text: `Valorant: ${r.name || '—'}#${r.tag || '—'} (${r.region})` }),
-      el('div', { class: 'chan-meta', text: `Команд: ${r.commands} · авто-сообщений: ${r.timers} · !rank: ${r.stat.rank} · своих команд: ${r.stat.cmd} · сообщений в чате: ${r.stat.messages}` }),
-      el('div', { class: 'chan-meta', text: activity }),
+      metrics,
+      el('div', { class: 'chan-bar' }, [el('i', { style: `width:${Math.max(1, Math.round(((r.stat.messages || 0) / maxMsgs) * 100))}%` })]),
       r.blocked ? el('div', { class: 'chan-reason', text: 'Причина блокировки: ' + (r.blocked.reason || 'не указана') }) : null,
     ]);
 
-    const actions = [];
-    actions.push(el('button', {
-      class: 'btn small', type: 'button', text: 'Открыть в кабинете',
-      onclick: () => openChannelAsAdmin(r.nick),
-    }));
+    const more = el('div', { class: 'chan-more', hidden: '' });
+    const actions = [el('button', { class: 'btn small primary', type: 'button', text: 'Открыть', title: 'Открыть в кабинете', onclick: () => openChannelAsAdmin(r.nick) })];
     if (r.status !== 'blocked') {
-      actions.push(el('button', {
-        class: 'btn small', type: 'button', text: r.enabled ? 'Выключить' : 'Включить',
-        onclick: () => adminSetEnabled(r.nick, !r.enabled),
-      }));
-      actions.push(el('button', {
-        class: 'btn small danger', type: 'button', text: 'Заблокировать',
-        onclick: () => adminBlock(r.nick),
-      }));
+      actions.push(el('button', { class: 'btn small', type: 'button', text: r.enabled ? 'Выключить' : 'Включить', onclick: () => adminSetEnabled(r.nick, !r.enabled) }));
+      more.append(el('button', { class: 'btn small danger', type: 'button', text: 'Заблокировать', onclick: () => adminBlock(r.nick) }));
     } else {
-      actions.push(el('button', {
-        class: 'btn small', type: 'button', text: 'Разблокировать',
-        onclick: () => adminUnblock(r.nick),
-      }));
+      actions.push(el('button', { class: 'btn small', type: 'button', text: 'Разблокировать', onclick: () => adminUnblock(r.nick) }));
     }
-    actions.push(el('button', {
-      class: 'btn small danger', type: 'button', text: 'Удалить',
-      onclick: () => adminRemove(r.nick),
-    }));
+    more.append(el('button', { class: 'btn small danger', type: 'button', text: 'Удалить', onclick: () => adminRemove(r.nick) }));
+    actions.push(el('button', { class: 'btn small ghost', type: 'button', text: '⋯', title: 'Ещё', 'aria-label': 'Ещё', onclick: () => { more.hidden = !more.hidden; } }));
 
+    const initial = (r.nick[0] || '?').toUpperCase();
     list.append(el('li', { class: 'item chan' + (r.status === 'blocked' ? ' blocked' : '') }, [
+      el('div', { class: 'chan-ava ' + cls, 'aria-hidden': 'true', text: initial }),
       main,
-      el('div', { class: 'item-actions' }, actions),
+      el('div', { class: 'item-actions' }, [...actions, more]),
     ]));
   }
 
@@ -1744,6 +1806,7 @@ function renderDashboard() {
 
   // Игры
   $('autoPredToggle').checked = ch.autoPred === true;
+  renderClipSettings(ch);
   $('autoPredLabel').textContent = ch.autoPred === true ? 'Включены' : 'Выключены';
   $('gamesToggle').checked = ch.games;
   $('gamesLabel').textContent = ch.games ? 'Включены' : 'Выключены';
@@ -1771,7 +1834,7 @@ function renderDashboard() {
 const NAV_MAIN = ['overview', 'commands', 'filters', 'points'];
 
 function showPanel(name) {
-  if (!PANELS.includes(name) || (name === 'mods' && !isOwn())) name = 'overview';
+  if (!PANELS.includes(name) || (name === 'mods' && !isOwn()) || (name === 'clips' && !clipsAvailable())) name = 'overview';
   S.panel = name;
   for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.panel !== name;
   for (const b of document.querySelectorAll('.navbtn')) {
@@ -1783,12 +1846,14 @@ function showPanel(name) {
   $('navMore').setAttribute('aria-expanded', 'false');
   $('navMore').classList.toggle('active', !NAV_MAIN.includes(name));
   sideNav.querySelector('[data-nav="mods"]').hidden = !isOwn();
+  sideNav.querySelector('[data-nav="clips"]').hidden = !clipsAvailable();
   sideNav.querySelector('[data-nav="music"]').hidden = false;
   $('navGroupManage').hidden = !isOwn();
   if (name === 'points' || name === 'overview') { ensurePointsSub(); renderLeaders(); }
   if (name === 'pred') { ensurePredSub(); renderPred(); }
   if (name === 'polls') showPolls();
   if (name === 'summaries') showSummaries();
+  if (name === 'clips') showClips();
   if (name === 'stats') { ensureStatsSub(); renderChatStats(); }
   if (name === 'music' && S.nick && S.active) {
     initMusic({ uid: S.uid, nick: S.active, isOwner: isOwn(), redirect: redirectUri(), ret: isOwn() ? musicRet : null });
@@ -1839,6 +1904,7 @@ function renderSummary(ch) {
   row('Очки', ch.points.on ? 'вкл' : 'выкл', 'points', ch.points.on, { on: !!ch.points.on, path: 'points/on', value: (v) => v, okOn: 'Очки включены', okOff: 'Очки выключены' });
   row('Предсказания', S.predLink === undefined ? '…' : S.predLink ? 'подключены' : 'не подключены', 'pred', S.predLink === undefined ? null : S.predLink);
   row('Магазин', S.purchases.length ? `наград: ${ch.shop.length} · заказов: ${S.purchases.length}` : `наград: ${ch.shop.length}`, 'shop');
+  if (clipsAvailable()) row('Моменты стрима', clipModeText(ch), 'clips', ch.clipMode && ch.clipMode !== 'off' ? true : null);
 }
 
 // ---------- Фильтры чата ----------
@@ -1858,19 +1924,34 @@ const FILTER_TEXT_FIELDS = {
 function fid(kind, key) { return `flt-${kind}-${key}`; }
 
 // Форма фильтров строится один раз: пять одинаковых блоков.
+function showFilterTab(kind) {
+  for (const k of FILTER_KINDS) {
+    const b = $('fblock-' + k);
+    if (b) b.hidden = k !== kind;
+  }
+  for (const t of document.querySelectorAll('#filterTabs [data-ftab]')) t.setAttribute('aria-selected', String(t.dataset.ftab === kind));
+}
+
 function buildFilterForm() {
   const box = $('filterBlocks');
   box.replaceChildren();
+  const tabs = $('filterTabs');
+  tabs.replaceChildren();
+  for (const kind of FILTER_KINDS) {
+    tabs.append(el('button', { class: 'ftab', type: 'button', role: 'tab', 'data-ftab': kind, id: 'ftab-' + kind, onclick: () => showFilterTab(kind) }, [
+      el('span', { class: 'dot', id: 'fdot-' + kind, 'aria-hidden': 'true' }), el('span', { text: FILTER_NAMES[kind] }),
+    ]));
+  }
   for (const kind of FILTER_KINDS) {
     const rows = [];
     const toggleLabel = el('span', { class: 'switch-label', id: fid(kind, 'label') });
     const toggle = el('input', { type: 'checkbox', id: fid(kind, 'on') });
-    toggle.addEventListener('change', () => { toggleLabel.textContent = toggle.checked ? 'Включён' : 'Выключен'; });
+    toggle.addEventListener('change', () => { toggleLabel.textContent = toggle.checked ? 'Включён' : 'Выключен'; $('fdot-' + kind).classList.toggle('ok', toggle.checked); });
     rows.push(el('div', { class: 'row between' }, [
       el('h3', { text: FILTER_NAMES[kind] }),
       el('label', { class: 'switch' }, [toggle, el('span', { class: 'slider' }), toggleLabel]),
     ]));
-    rows.push(el('p', { class: 'hint', text: FILTER_HELP[kind] }));
+    rows.push(el('details', { class: 'info' }, [el('summary', { title: 'Подробнее', 'aria-label': 'Подробнее', text: 'i' }), el('p', { class: 'muted', text: FILTER_HELP[kind] })]));
 
     const fields = [];
     const action = el('select', { id: fid(kind, 'action') }, [
@@ -1898,8 +1979,9 @@ function buildFilterForm() {
         : el('input', { id: fid(kind, key), type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder });
       rows.push(el('label', { class: 'field' }, [el('span', { text: label }), input]));
     }
-    box.append(el('div', { class: 'editor' }, rows));
+    box.append(el('div', { class: 'editor fblock', id: 'fblock-' + kind }, rows));
   }
+  showFilterTab(FILTER_KINDS[0]);
 }
 
 function renderFilters(ch) {
@@ -1911,6 +1993,7 @@ function renderFilters(ch) {
     const x = f[kind];
     $(fid(kind, 'on')).checked = x.on;
     $(fid(kind, 'label')).textContent = x.on ? 'Включён' : 'Выключен';
+    $('fdot-' + kind).classList.toggle('ok', x.on);
     $(fid(kind, 'action')).value = x.action;
     $(fid(kind, 'sec')).value = String(x.sec);
     for (const k of Object.keys(FILTER_PARAMS[kind] || {})) $(fid(kind, k)).value = String(x[k]);
@@ -2754,6 +2837,7 @@ function bindUi() {
   $('accForm').addEventListener('submit', onAccountAdd);
   $('gamesToggle').addEventListener('change', onGamesChange);
   $('autoPredToggle').addEventListener('change', onAutoPredChange);
+  initClips({ ctx: () => ({ nick: S?.active || null, isOwn: S ? isOwn() : false, isAdmin: !!S?.isAdmin }), onGate: () => { if (S && S.panel) showPanel(S.panel); }, toast, saveSetting: (patch, msg) => save(() => update(channelRef(), patch), msg) });
   initCabinetExtras({ ctx: () => ({ nick: S?.active || null, isOwn: S ? isOwn() : false }), toast });
   $('modForm').addEventListener('submit', onModAdd);
   $('chanSelect').addEventListener('change', () => switchChannel($('chanSelect').value));
@@ -2786,6 +2870,8 @@ function bindUi() {
     S.admin.filter = $('chanSearch').value;
     renderAdminChannels();
   });
+  $('admSort').addEventListener('change', () => { admSort = $('admSort').value; if (S?.admin) renderAdminChannels(); });
+  for (const t of document.querySelectorAll('[data-atab]')) t.addEventListener('click', () => setAdmTab(t.dataset.atab));
   $('limitsForm').addEventListener('submit', onLimitsSubmit);
   for (const [id] of LIMIT_FIELDS) $(id).addEventListener('input', () => { if (S) S.dirtyLimits = true; });
   $('notifyBtn').addEventListener('click', onNotifyClick);

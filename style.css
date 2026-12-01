@@ -242,7 +242,7 @@ ul.plain { padding-left: 20px; display: grid; gap: 8px; margin: 8px 0; }
 .editor { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border); display: grid; gap: 10px; }
 
 /* Подсказки «i»: длинные пояснения свёрнуты */
-details.info { margin: 4px 0 8px; }
+details.info { margin: 4px 0 8px; border-top: 0; padding: 0; }
 details.info > summary {
   list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
   width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); color: var(--muted);

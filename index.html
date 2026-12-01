@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="admin.css">
   <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="layout.css">
   <script>
     // Если страница не запустилась (на GitHub залиты не все файлы или в браузере остались старые), показываем код вместо пустого экрана
     setTimeout(function () {
@@ -37,7 +38,7 @@
       <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
       <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M9.5 3.8L12 6l2.5-2.2M9.5 20.2L12 18l2.5 2.2"/></symbol>
       <symbol id="i-poll" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol>
-      <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8 20h8M10 17h4"/></symbol>
+      <symbol id="i-clip" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></symbol><symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H4v1a3 3 0 0 0 4 3M16 6h4v1a3 3 0 0 1-4 3M12 13v4M8 20h8M10 17h4"/></symbol>
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></symbol>
       <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></symbol>
       <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.5 7.2L3 21l1.8-5.5A8 8 0 1 1 21 12z"/></symbol>
@@ -214,6 +215,7 @@
           <button class="navbtn" type="button" data-nav="pred"><svg class="ico" aria-hidden="true"><use href="#i-crystal"/></svg><span>Предсказания</span></button>
           <button class="navbtn" type="button" data-nav="polls"><svg class="ico" aria-hidden="true"><use href="#i-poll"/></svg><span>Опросы</span></button>
           <button class="navbtn" type="button" data-nav="summaries"><svg class="ico" aria-hidden="true"><use href="#i-trophy"/></svg><span>Итоги стримов</span></button>
+          <button class="navbtn" type="button" data-nav="clips"><svg class="ico" aria-hidden="true"><use href="#i-clip"/></svg><span>Моменты стрима</span></button>
           <button class="navbtn" type="button" data-nav="shop"><svg class="ico" aria-hidden="true"><use href="#i-cart"/></svg><span>Магазин</span><span id="shopBadge" class="badge" hidden></span></button>
           <button class="navbtn" type="button" data-nav="music" hidden><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg><span>Музыка</span></button>
           <div id="navGroupManage" class="navgroup">Управление</div>
@@ -474,6 +476,7 @@
             <form id="filtersForm" class="card" novalidate>
               <h2>Настройки фильтров</h2>
               <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="muted">У каждого фильтра свой переключатель. Действие «таймаут» использует длительность, а при действии «удалить» длительность не применяется (но поле всё равно должно быть заполнено).</p></details>
+              <div id="filterTabs" class="ftabs" role="tablist" aria-label="Виды фильтров"></div>
               <div id="filterBlocks"></div>
               <p id="filtersError" class="error" hidden></p>
               <button id="filtersSave" class="btn primary" type="submit">Сохранить фильтры</button>
@@ -651,6 +654,47 @@
             <div id="sumList" class="sumlist"></div>
           </div>
 
+          <!-- Моменты стрима -->
+          <div id="panel-clips" class="panel" data-panel="clips" hidden>
+            <div class="pagehead">
+              <h1>Моменты стрима</h1>
+              <p>Клипы, которые бот создал сам или по команде</p>
+            </div>
+            <div id="clipBeta" class="card hint-card" hidden>
+              <p><b>Тестовый режим.</b> Автоклипер пока работает только на каналах администратора бота. Остальным стримерам он откроется после проверки.</p>
+            </div>
+            <div class="card">
+              <h2>Автоклипер</h2>
+              <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="muted">Бот не смотрит видео: он замечает, когда чат резко оживает (много сообщений от разных людей и слова-реакции вроде «эйс», «вау», KEKW), и просит Twitch сделать клип. В эфире первые 5 минут, чаще раза в 3 минуты и больше 10 клипов за стрим бот не создаёт. Команда <code>!clip</code> работает для модераторов и стримера. Боту нужно разрешение clips:edit.</p></details>
+              <div class="grid3">
+                <label class="field"><span>Режим</span>
+                  <select id="clipMode"><option value="off">Выключено</option><option value="manual">Только команда !clip</option><option value="auto">Автоматически и !clip</option></select>
+                </label>
+                <label class="field"><span>Длина клипа</span>
+                  <select id="clipLen"><option value="20">20 секунд</option><option value="30">30 секунд</option><option value="45">45 секунд</option></select>
+                </label>
+              </div>
+              <div id="clipAutoOpts" class="grid3" hidden>
+                <label class="field"><span>Чувствительность</span>
+                  <select id="clipSens"><option value="low">Редко (только яркие моменты)</option><option value="mid">Средне</option><option value="high">Часто</option></select>
+                </label>
+                <div class="field"><span>Ссылка в чат</span>
+                  <label class="switch"><input id="clipChat" type="checkbox"><span class="slider"></span><span id="clipChatLabel" class="switch-label"></span></label>
+                </div>
+              </div>
+            </div>
+            <div id="clipErr" class="card hint-card" hidden>
+              <h2>Клип не создан <span id="clipErrCode" class="errcode" translate="no"></span></h2>
+              <p id="clipErrText"></p>
+              <p class="muted" id="clipErrAt"></p>
+            </div>
+            <div class="card span2">
+              <div class="row between"><h2>Список</h2><span class="pill on" id="clipCount">…</span></div>
+              <p id="clipEmpty" class="empty" hidden>Пока нет ни одного клипа. Они появятся здесь во время эфира.</p>
+              <ul id="clipList" class="plain cliplist"></ul>
+            </div>
+          </div>
+
           <!-- Магазин -->
           <div id="panel-shop" class="panel" data-panel="shop" hidden>
             <div class="card">
@@ -820,58 +864,59 @@
 
     <!-- Админ (только владелец бота) -->
     <section id="view-admin" class="view" hidden>
-      <div class="card">
-        <h2>Состояние бота</h2>
-        <p id="botState" class="state"></p>
-        <dl id="statusGrid" class="kv"></dl>
-      </div>
+      <div id="admKpi" class="kpis" aria-live="polite"></div>
 
-      <div class="card">
+      <div class="card adm-chans">
         <div class="row between">
-          <div>
-            <h2>Оповещения</h2>
-            <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="muted">Важные события: упал Twitch или HenrikDev, ключ отклонён, канал отключён, у бота нет прав на модерацию. Сайт показывает их, пока открыт в браузере. Если бот упал совсем, он не сможет написать об этом сам: тогда вверху будет «Бот не отвечает».</p></details>
-          </div>
-          <button id="notifyBtn" class="btn small" type="button" hidden>Уведомления в браузере</button>
+          <h2>Каналы <span id="chanCount" class="muted small"></span></h2>
+          <select id="admSort" class="adm-sort" aria-label="Сортировка">
+            <option value="activity">Сначала активные</option>
+            <option value="messages">По числу сообщений</option>
+            <option value="nick">По алфавиту</option>
+          </select>
         </div>
-        <ul id="alertList" class="list"></ul>
-        <p id="alertEmpty" class="empty" hidden>Пока оповещений нет.</p>
-      </div>
-
-      <div class="card">
-        <h2>Каналы <span id="chanCount" class="muted small"></span></h2>
-        <label class="field search">
-          <span>Поиск по нику</span>
-          <input id="chanSearch" type="text" autocomplete="off" spellcheck="false" placeholder="ник канала">
-        </label>
-        <ul id="chanList" class="list"></ul>
+        <div class="adm-toolbar">
+          <input id="chanSearch" type="text" autocomplete="off" spellcheck="false" placeholder="Поиск по нику" aria-label="Поиск по нику">
+          <div id="admChips" class="ftabs" role="tablist" aria-label="Фильтр каналов"></div>
+        </div>
+        <ul id="chanList" class="list adm-list"></ul>
         <p id="chanEmpty" class="empty" hidden></p>
       </div>
 
-      <form id="limitsForm" class="card" novalidate>
-        <h2>Лимиты</h2>
-        <div class="grid4">
-          <label class="field tall">
-            <span>Максимум каналов</span>
-            <input id="limMaxChannels" type="text" inputmode="numeric" autocomplete="off">
-          </label>
-          <label class="field tall">
-            <span>Команд на канал</span>
-            <input id="limMaxCommands" type="text" inputmode="numeric" autocomplete="off">
-          </label>
-          <label class="field tall">
-            <span>Авто-сообщений на канал</span>
-            <input id="limMaxTimers" type="text" inputmode="numeric" autocomplete="off">
-          </label>
-          <label class="field tall">
-            <span>Отключать после N дней тишины в чате (0: не отключать)</span>
-            <input id="limInactiveDays" type="text" inputmode="numeric" autocomplete="off">
-          </label>
+      <div class="card adm-side">
+        <div class="ftabs" role="tablist" aria-label="Разделы админ-панели">
+          <button class="ftab" type="button" role="tab" data-atab="state" aria-selected="true"><span>Состояние</span></button>
+          <button class="ftab" type="button" role="tab" data-atab="alerts" aria-selected="false"><span>Оповещения</span><span id="admAlertN" class="badge" hidden></span></button>
+          <button class="ftab" type="button" role="tab" data-atab="limits" aria-selected="false"><span>Лимиты</span></button>
         </div>
-        <p id="limitsNote" class="hint"></p>
-        <p id="limitsError" class="error" hidden></p>
-        <button id="limitsSave" class="btn primary" type="submit">Сохранить лимиты</button>
-      </form>
+        <div class="adm-pane" data-apane="state">
+          <p id="botState" class="state"></p>
+          <dl id="statusGrid" class="kv"></dl>
+        </div>
+        <div class="adm-pane" data-apane="alerts" hidden>
+          <div class="row between">
+            <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="muted">Важные события: упал Twitch или HenrikDev, у бота пропали права, канал отключён из-за тишины.</p></details>
+            <button id="notifyBtn" class="btn small" type="button" hidden>Уведомления в браузере</button>
+          </div>
+          <ul id="alertList" class="list"></ul>
+          <p id="alertEmpty" class="empty" hidden>Пока оповещений нет.</p>
+        </div>
+        <form id="limitsForm" class="adm-pane" data-apane="limits" novalidate hidden>
+          <div class="row between clip-open">
+            <div><strong>Автоклипер для всех</strong><p class="muted small">Пока выключено, клипер работает только на каналах админов бота.</p></div>
+            <label class="switch"><input id="clipOpenToggle" type="checkbox"><span class="slider"></span><span id="clipOpenLabel" class="switch-label">Только админы</span></label>
+          </div>
+          <div class="grid2">
+            <label class="field tall"><span>Максимум каналов</span><input id="limMaxChannels" type="text" inputmode="numeric" autocomplete="off"></label>
+            <label class="field tall"><span>Команд на канал</span><input id="limMaxCommands" type="text" inputmode="numeric" autocomplete="off"></label>
+            <label class="field tall"><span>Авто-сообщений на канал</span><input id="limMaxTimers" type="text" inputmode="numeric" autocomplete="off"></label>
+            <label class="field tall"><span>Отключать после N дней тишины (0: не отключать)</span><input id="limInactiveDays" type="text" inputmode="numeric" autocomplete="off"></label>
+          </div>
+          <p id="limitsNote" class="hint"></p>
+          <p id="limitsError" class="error" hidden></p>
+          <button id="limitsSave" class="btn primary" type="submit">Сохранить лимиты</button>
+        </form>
+      </div>
     </section>
   </main>
 
