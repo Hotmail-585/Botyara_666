@@ -734,6 +734,9 @@ function newsSeen() {
   try { return localStorage.getItem(NEWS_KEY); } catch { return null; }
 }
 
+// Запись считается прочитанной и по старому id (записи одного дня объединены в одну)
+function entrySeen(r, seen) { return r.id === seen || (Array.isArray(r.legacy) && r.legacy.includes(seen)); }
+
 const NEWS_LABELS = { new: 'Новое', imp: 'Улучшено', fix: 'Исправлено' };
 
 function renderNews(unseenFrom) {
@@ -744,7 +747,7 @@ function renderNews(unseenFrom) {
     if (unseenFrom !== null && i < unseenFrom) when.append(el('span', { class: 'tag-new', text: 'новая запись' }));
     body.append(el('div', { class: 'rel' }, [
       when,
-      el('h3', { text: r.title }),
+      el('h3', { class: 'relcode', translate: 'no', text: r.code }),
       el('ul', {}, r.items.map((it) => {
         const o = typeof it === 'string' ? { t: it } : it;
         const label = NEWS_LABELS[o.k];
@@ -756,7 +759,7 @@ function renderNews(unseenFrom) {
 
 function openNews() {
   const seen = newsSeen();
-  const idx = seen ? CHANGELOG.findIndex((r) => r.id === seen) : -1;
+  const idx = seen ? CHANGELOG.findIndex((r) => entrySeen(r, seen)) : -1;
   renderNews(seen ? (idx === -1 ? CHANGELOG.length : idx) : CHANGELOG.length);
   try { localStorage.setItem(NEWS_KEY, CHANGELOG[0].id); } catch { /* не страшно */ }
   $('newsPip').hidden = true;
@@ -977,7 +980,7 @@ function initExtras() {
   $('themeBtn').addEventListener('click', onThemeToggle);
   initFx();
   $('fxBtn').addEventListener('click', () => { const id = nextFx(); toast(FX.find((f) => f.id === id).name, 'ok'); });
-  $('newsPip').hidden = newsSeen() === CHANGELOG[0].id;
+  $('newsPip').hidden = !!newsSeen() && entrySeen(CHANGELOG[0], newsSeen());
   $('newsBtn').addEventListener('click', openNews);
   $('newsClose').addEventListener('click', () => $('newsDlg').close());
   $('newsDlg').addEventListener('click', (e) => { if (e.target === $('newsDlg')) $('newsDlg').close(); });

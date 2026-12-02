@@ -348,3 +348,6 @@ html:not([data-fx="off"]) #fxBtn { color: var(--accent-ink); }
 .clipact { display: grid; gap: 8px; }
 .errcode { font: 700 .75rem ui-monospace, monospace; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--accent); color: var(--accent); vertical-align: middle; }
 @media (max-width: 700px) { .clipitem { grid-template-columns: 1fr; } .clipact { grid-auto-flow: column; } }
+
+/* Код обновления в «Что нового» */
+.rel h3.relcode { font: 800 1rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; color: var(--accent-ink, #ff7b82); margin: 2px 0 8px; }
