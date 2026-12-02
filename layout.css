@@ -81,3 +81,20 @@
 #panel-clips ul.cliplist { padding-left: 0; }
 .clipact a.btn { text-decoration: none; text-align: center; }
 @media (max-width: 700px) { .clipitem { grid-template-columns: 104px minmax(0, 1fr); } .clipact { grid-column: 1 / -1; } }
+
+/* Боковая панель плиткой: все разделы на виду, без прокрутки */
+@media (min-width: 900px) and (min-height: 540px) {
+  .cab { grid-template-columns: 180px minmax(0, 1fr); }
+  .side { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; padding: 10px 8px; overflow-y: auto; scrollbar-width: thin; }
+  .side .navgroup { grid-column: 1 / -1; margin: 3px 6px; }
+  .side .chanbar { grid-column: 1 / -1; margin: 4px 0 0; }
+  .side .navbtn { min-width: 0; min-height: 60px; justify-content: center; padding: 8px 3px; border-radius: 12px; text-align: center; font-size: .63rem; line-height: 1.15; }
+  .side .navbtn[hidden] { display: none; }
+  .side .navbtn span:not(.badge) { overflow-wrap: normal; word-break: normal; }
+  .side .navbtn[aria-current="page"]::before { left: 22%; right: 22%; top: -1px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
+}
+@media (min-width: 900px) and (min-height: 540px) and (max-height: 840px) {
+  .side { gap: 5px; padding: 8px 7px; }
+  .side .navbtn { min-height: 50px; padding: 5px 2px; gap: 3px; }
+  .side .navbtn .ico { width: 18px; height: 18px; }
+}
