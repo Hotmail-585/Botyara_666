@@ -7,21 +7,16 @@ import {
 import { getLang, setLang, locale } from './i18n.js';
 import { config } from './config.js';
 import { ERR, errText } from './errors.js';
-import { initFx, nextFx, FX } from './fx.js';
-import { initCabinetExtras, resetExtras, showPolls, showSummaries } from './extras.js';
-import { initClips, resetClips, renderClipSettings, clipModeText, showClips, clipsAvailable } from './clips.js';
+import { initFx } from './fx.js';
 import { CHANGELOG } from './changelog.js';
 import { initMusic, consumeMusicReturn } from './music-ui.js';
-import { QUICK, answer as assistAnswer } from './assistant.js';
 import {
   LIMITS, TOKEN_PATTERN,
   validateValorantName, validateTag, validateRegion, validateCommandName,
   validateMessageText, validateInterval,
   normalizeChannel, timersAdd, timersEdit, timersRemove,
   accountsToList, listToAccounts, validateModLogin, renderPreview, MAX_ACCOUNTS,
-  validatePointsSettings, validateShopItem, shopAdd, shopEdit, shopRemove, topOf, purchasesOf, PTS_LIMITS, SHOP_MAX,
   PERM_SHORT, CMD_CD, ALIASES_MAX, validateCmdOptions, parseAliasList,
-  FILTER_KINDS, FILTER_NAMES, FILTER_PARAMS, validateFilterSettings,
   parseTwitchHash, buildTwitchAuthUrl, makeState, parseTwitchQuery, buildTwitchCodeUrl, PRED_CODE_PATTERN, topChatters, activitySeries,
   validateAdminLimit, formatAgo, formatDuration, alertsOf, botOnline, buildAdminRows,
 } from './validation.js';
@@ -33,7 +28,7 @@ const PRED_STATE_KEY = 'twitch_pred_state';
 const TAB_KEY = 'bot_tab';
 const BASE_TITLE = document.title;
 const PANEL_KEY = 'bot_panel';
-const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'filters', 'games', 'points', 'pred', 'polls', 'summaries', 'clips', 'shop', 'music', 'mods'];
+const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'games', 'pred', 'music', 'mods'];
 const ADMIN_TICK_MS = 15 * 1000;
 const PERM_HINT = 'Сервер отклонил действие. Проверьте, что бот обновлён до последней версии (файл database.rules.json) и что ваш ник есть в ADMINS бота.';
 const LIMIT_FIELDS = [
@@ -64,7 +59,6 @@ function freshState() {
     editingTimer: null,        // { index, old }
     dirtyValorant: false,
     dirtyInterval: false,
-    dirtyFilters: false,
     // админ-панель
     isAdmin: false,
     tab: null,                 // 'cabinet' | 'admin' | null (= выбрать автоматически)
@@ -93,15 +87,8 @@ function freshState() {
     mods: null,                // наши модераторы (channelMods/{ник}), только для владельца
     unsubMods: null,
     testing: false,            // идёт тест: ждём ответ бота
-    // меню кабинета, очки и магазин
+    // меню кабинета
     panel: loadPanel(),
-    editingShop: null,         // { index, old }
-    dirtyPoints: false,
-    pointsData: undefined,     // points/{канал}: undefined = ещё не загружено
-    pointsFor: null,           // для какого канала загружены очки
-    unsubPoints: null,
-    purchases: [],
-    unsubPurchases: null,
   };
 }
 
@@ -160,7 +147,7 @@ function renderChanBar() {
   sel.value = S.active;
   sel.title = S.isAdmin
     ? 'Вы владелец бота: можно открыть любой подключённый канал и проверить его настройки с правами модератора.'
-    : 'Выберите канал, которым хотите управлять. На чужих каналах доступны команды, авто-сообщения, фильтры, Valorant и игры.';
+    : 'Выберите канал, которым хотите управлять. На чужих каналах доступны команды, авто-сообщения, Valorant и игры.';
   $('chanBarNote').textContent = isOwn() ? '' : `Чужой канал: ${S.active}`;
   $('chanBarNote').hidden = isOwn();
 }
@@ -397,7 +384,7 @@ function onUnlinked() {
     S.channel = undefined;
     S.editingCmd = null;
     S.editingTimer = null;
-    S.dirtyValorant = S.dirtyInterval = S.dirtyFilters = false;
+    S.dirtyValorant = S.dirtyInterval = false;
     $('userNick').textContent = S.email;
   }
   // Запись users/{uid} создаёт сервер при входе. Если её нет, сессия устарела: входим заново.
@@ -411,7 +398,6 @@ function subscribeChannel() {
   const nick = S.active;
   try { S.unsubChannel?.(); } catch { /* */ }
   stopExtras();
-  subscribeExtras();
   S.unsubChannel = onValue(
     ref(db, `channels/${nick}`),
     (snap) => {
@@ -449,11 +435,9 @@ function switchChannel(nick) {
   S.channel = undefined;
   S.editingCmd = null;
   S.editingTimer = null;
-  S.dirtyValorant = S.dirtyInterval = S.dirtyPoints = S.dirtyFilters = false;
-  S.editingShop = null;
+  S.dirtyValorant = S.dirtyInterval = false;
   resetCommandForm();
   resetTimerForm();
-  resetShopForm();
   setError('accError', '');
   setError('vError', '');
   setError('filtersError', '');
@@ -519,40 +503,6 @@ function subscribeMods() {
       S.mods = null;
       renderMods();
     },
-  );
-}
-
-// Заказы из магазина (всегда) и очки зрителей (когда открыт раздел «Очки») выбранного канала.
-function subscribeExtras() {
-  const sid = S.id;
-  const nick = S.active;
-  S.purchases = [];
-  S.unsubPurchases = onValue(
-    ref(db, `purchases/${nick}`),
-    (snap) => {
-      if (!S || S.id !== sid || S.active !== nick) return;
-      S.purchases = purchasesOf(snap.val());
-      renderOrders();
-    },
-    (err) => { console.error(err); if (S && S.id === sid && S.active === nick) { S.purchases = []; renderOrders(); } },
-  );
-}
-
-function ensurePointsSub() {
-  if (!S || !S.active || S.pointsFor === S.active) return;
-  try { S.unsubPoints?.(); } catch { /* */ }
-  const sid = S.id;
-  const nick = S.active;
-  S.pointsFor = nick;
-  S.pointsData = undefined;
-  S.unsubPoints = onValue(
-    ref(db, `points/${nick}`),
-    (snap) => {
-      if (!S || S.id !== sid || S.active !== nick) return;
-      S.pointsData = snap.val() || null;
-      renderLeaders();
-    },
-    (err) => { console.error(err); if (S && S.id === sid && S.active === nick) { S.pointsData = null; renderLeaders(); } },
   );
 }
 
@@ -767,56 +717,12 @@ function openNews() {
   if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
 }
 
-function assistCtx() {
-  return { ch: S?.channel || null, predLink: S?.predLink, isOwn: S ? isOwn() : false };
-}
-
-function assistAdd(cls, nodes, top) {
-  const log = $('assistLog');
-  const m = el('div', { class: 'msg ' + cls }, nodes);
-  log.append(m);
-  if (top) log.scrollTop = 0; else log.scrollTop = log.scrollHeight;
-  return m;
-}
-
-function assistChips(list, go) {
-  const box = el('div', { class: 'chips' });
-  for (const g of go || []) {
-    if (g.action === 'support') { box.append(el('button', { class: 'chip go', type: 'button', text: g.label, onclick: () => setAssistMode('support') })); continue; }
-    box.append(el('button', { class: 'chip go', type: 'button', text: g.label, onclick: () => {
-      if (S?.channel) { onNavClick(g.panel); if (window.innerWidth <= 520) closeAssistant(); } else toast('Сначала откройте кабинет канала', 'err');
-    } }));
-  }
-  for (const q of list || []) box.append(el('button', { class: 'chip', type: 'button', text: q, onclick: () => assistAsk(q) }));
-  return box;
-}
-
-function assistAsk(text) {
-  const q = String(text || '').trim().slice(0, 200);
-  if (!q) return;
-  assistAdd('me', [document.createTextNode(q)]);
-  const r = assistAnswer(q, assistCtx());
-  const nodes = [el('b', { text: r.title })];
-  for (const line of r.lines) nodes.push(el('p', { text: line }));
-  if ((r.go && r.go.length) || (r.more && r.more.length)) nodes.push(assistChips(r.more, r.go));
-  assistAdd('bot', nodes);
-}
-
-function openAssistantIntro() {
-  assistAdd('bot', [
-    el('b', { text: 'Привет! Я помогу разобраться с кабинетом.' }),
-    el('p', { text: 'Я не нейросеть, а помощник с готовыми подсказками: отвечаю про команды, фильтры, очки, предсказания и могу проверить, что у вас ещё не настроено. Если ответа нет, можно написать в поддержку.' }),
-    assistChips(QUICK, [{ label: 'Написать в поддержку', action: 'support' }]),
-  ], true);
-}
-
 function openAssistant() {
   $('assist').hidden = false;
   $('assistBtn').hidden = true;
-  const focusInput = () => { if (window.innerWidth > 520) $('assistInput').focus(); };
-  if (assistMode === 'support') { renderSupport(); updateSupportPip(); focusInput(); return; }
-  if (!$('assistLog').childElementCount) openAssistantIntro();
-  focusInput();
+  renderSupport();
+  updateSupportPip();
+  if (window.innerWidth > 520) $('assistInput').focus();
 }
 
 function closeAssistant() {
@@ -830,7 +736,6 @@ function closeAssistant() {
 
 const SUPPORT_SEEN_KEY = 'bot_support_seen';
 const SUPPORT_TEXT_MAX = 1000;
-let assistMode = 'help';
 let supportTimer = null;
 
 function growInput() {
@@ -861,7 +766,7 @@ function markSupportSeen() {
 }
 
 function updateSupportPip() {
-  const open = !$('assist').hidden && assistMode === 'support';
+  const open = !$('assist').hidden;
   if (open) markSupportSeen();
   $('assistPip').hidden = open || supportUnread() === 0;
 }
@@ -911,13 +816,12 @@ function fmtWhen(ms) {
 }
 
 function renderSupport() {
-  if (assistMode !== 'support') return;
   const log = $('assistLog');
   log.textContent = '';
   const add = (cls, nodes) => log.append(el('div', { class: 'msg ' + cls }, nodes));
   add('bot', [
     el('b', { text: 'Поддержка' }),
-    el('p', { text: 'Опишите проблему или вопрос. Сообщение придёт владельцу бота, а ответ появится здесь. Если вы закроете окно, на кнопке ассистента загорится красная точка.' }),
+    el('p', { text: 'Опишите проблему или вопрос. Сообщение придёт владельцу бота, а ответ появится здесь. Если вы закроете окно, на кнопке «Поддержка» загорится красная точка.' }),
   ]);
   if (!S || !S.uid) {
     add('sys', [document.createTextNode('Чтобы написать в поддержку, войдите в кабинет через Twitch.')]);
@@ -935,21 +839,6 @@ function renderSupport() {
     add('me wait', [el('span', { class: 'txt', text: p.text }), el('span', { class: 'meta', text: late ? 'в очереди: бот сейчас не отвечает, сообщение отправится, когда он включится' : 'отправляется…' })]);
   }
   log.scrollTop = log.scrollHeight;
-}
-
-function setAssistMode(mode) {
-  assistMode = mode === 'support' ? 'support' : 'help';
-  const sup = assistMode === 'support';
-  $('assistTitle').textContent = sup ? 'Поддержка' : 'Ассистент';
-  $('assistSub').textContent = sup ? 'сообщение владельцу бота' : 'подсказки по кабинету и командам';
-  $('assistSwitch').textContent = sup ? 'К ассистенту' : 'Написать в поддержку';
-  const inp = $('assistInput');
-  inp.maxLength = sup ? SUPPORT_TEXT_MAX : 200;
-  inp.placeholder = sup ? 'Опишите проблему…' : 'Спросите про команды…';
-  inp.setAttribute('aria-label', sup ? 'Сообщение в поддержку' : 'Вопрос ассистенту');
-  if (sup) { renderSupport(); } else { $('assistLog').textContent = ''; openAssistantIntro(); }
-  updateSupportPip();
-  if (window.innerWidth > 520) inp.focus();
 }
 
 async function sendSupport(raw) {
@@ -979,7 +868,6 @@ function initExtras() {
   applyThemeIcon();
   $('themeBtn').addEventListener('click', onThemeToggle);
   initFx();
-  $('fxBtn').addEventListener('click', () => { const id = nextFx(); toast(FX.find((f) => f.id === id).name, 'ok'); });
   $('newsPip').hidden = !!newsSeen() && entrySeen(CHANGELOG[0], newsSeen());
   $('newsBtn').addEventListener('click', openNews);
   $('newsClose').addEventListener('click', () => $('newsDlg').close());
@@ -989,16 +877,12 @@ function initExtras() {
   $('assistForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = $('assistInput').value;
-    if (assistMode === 'support') { sendSupport(v); return; }
-    $('assistInput').value = '';
-    growInput();
-    assistAsk(v);
+    sendSupport(v);
   });
   $('assistInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('assistForm').requestSubmit(); }
   });
   $('assistInput').addEventListener('input', growInput);
-  $('assistSwitch').addEventListener('click', () => setAssistMode(assistMode === 'support' ? 'help' : 'support'));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('assist').hidden && !$('newsDlg').open) closeAssistant(); });
 }
 
@@ -1131,20 +1015,13 @@ function onStatMode(mode) {
 
 function stopExtras() {
   if (!S) return;
-  try { S.unsubPurchases?.(); } catch { /* */ }
-  try { S.unsubPoints?.(); } catch { /* */ }
   try { S.unsubPred?.(); } catch { /* */ }
   try { S.unsubStats?.(); } catch { /* */ }
-  S.unsubPurchases = S.unsubPoints = S.unsubPred = S.unsubStats = null;
-  resetExtras();
-  resetClips();
+  S.unsubPred = S.unsubStats = null;
   S.statsData = undefined;
   S.statsFor = null;
   S.predLink = undefined;
   S.predFor = null;
-  S.purchases = [];
-  S.pointsFor = null;
-  S.pointsData = undefined;
 }
 
 function stopAccess() {
@@ -1511,7 +1388,7 @@ function renderBotState() {
   }
   kvRow(grid, 'Twitch', twText);
 
-  // Модерация через Twitch API: нужна фильтрам чата и таймауту рулетки
+  // Модерация через Twitch API: нужна таймауту рулетки
   const mod = st.moderation;
   if (mod && typeof mod === 'object') {
     const missing = mod.missing ? Object.values(mod.missing) : [];
@@ -1520,9 +1397,9 @@ function renderBotState() {
     else if (mod.error) modText = `недоступна: ${mod.error}`;
     else if (missing.length) modText = `недоступна: у токена бота нет прав ${missing.join(', ')}`;
     else modText = 'недоступна: токен ещё не проверен';
-    kvRow(grid, 'Модерация чата (фильтры)', modText);
+    kvRow(grid, 'Модерация чата (рулетка)', modText);
   } else {
-    kvRow(grid, 'Модерация чата (фильтры)', 'нет данных (обновите bot.js и перезапустите бота)');
+    kvRow(grid, 'Модерация чата (рулетка)', 'нет данных (обновите bot.js и перезапустите бота)');
   }
 
   const chat = st.chat;
@@ -1809,7 +1686,6 @@ function renderDashboard() {
 
   // Игры
   $('autoPredToggle').checked = ch.autoPred === true;
-  renderClipSettings(ch);
   $('autoPredLabel').textContent = ch.autoPred === true ? 'Включены' : 'Выключены';
   $('gamesToggle').checked = ch.games;
   $('gamesLabel').textContent = ch.games ? 'Включены' : 'Выключены';
@@ -1821,11 +1697,7 @@ function renderDashboard() {
   renderMods();
   renderCommands(ch);
   renderTimers(ch);
-  renderFilters(ch);
   renderPreviews();
-  renderPoints(ch);
-  renderShop(ch);
-  renderOrders();
   ensurePredSub();
   renderPred();
   renderSummary(ch);
@@ -1834,10 +1706,10 @@ function renderDashboard() {
 
 // ---------- Меню кабинета ----------
 
-const NAV_MAIN = ['overview', 'commands', 'filters', 'points'];
+const NAV_MAIN = ['overview', 'commands', 'games', 'pred'];
 
 function showPanel(name) {
-  if (!PANELS.includes(name) || (name === 'mods' && !isOwn()) || (name === 'clips' && !clipsAvailable())) name = 'overview';
+  if (!PANELS.includes(name) || (name === 'mods' && !isOwn())) name = 'overview';
   S.panel = name;
   for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.panel !== name;
   for (const b of document.querySelectorAll('.navbtn')) {
@@ -1849,14 +1721,9 @@ function showPanel(name) {
   $('navMore').setAttribute('aria-expanded', 'false');
   $('navMore').classList.toggle('active', !NAV_MAIN.includes(name));
   sideNav.querySelector('[data-nav="mods"]').hidden = !isOwn();
-  sideNav.querySelector('[data-nav="clips"]').hidden = !clipsAvailable();
   sideNav.querySelector('[data-nav="music"]').hidden = false;
   $('navGroupManage').hidden = !isOwn();
-  if (name === 'points' || name === 'overview') { ensurePointsSub(); renderLeaders(); }
   if (name === 'pred') { ensurePredSub(); renderPred(); }
-  if (name === 'polls') showPolls();
-  if (name === 'summaries') showSummaries();
-  if (name === 'clips') showClips();
   if (name === 'stats') { ensureStatsSub(); renderChatStats(); }
   if (name === 'music' && S.nick && S.active) {
     initMusic({ uid: S.uid, nick: S.active, isOwner: isOwn(), redirect: redirectUri(), ret: isOwn() ? musicRet : null });
@@ -1901,222 +1768,8 @@ function renderSummary(ch) {
   row('Valorant', ch.name && ch.tag ? `${acc.name}#${acc.tag}${allAccounts(ch).length > 1 ? ` · №${act} из ${allAccounts(ch).length}` : ''}` : 'не указан', 'valorant', ch.name && ch.tag ? true : null);
   row('Команды', String(ch.commands.length), 'commands');
   row('Авто-сообщения', ch.timers.length ? `${ch.timers.length} · ${ch.timerOff ? 'выкл' : 'вкл'}` : 'нет', 'timers', ch.timers.length ? !ch.timerOff : null, ch.timers.length ? { on: !ch.timerOff, path: 'timerOff', value: (v) => !v, okOn: 'Авто-сообщения включены', okOff: 'Авто-сообщения выключены' } : null);
-  const activeFilters = FILTER_KINDS.filter((k) => ch.filters[k].on).length;
-  row('Фильтры чата', ch.filters.on ? `вкл · ${activeFilters} из ${FILTER_KINDS.length}` : 'выкл', 'filters', ch.filters.on, { on: !!ch.filters.on, path: 'filters/on', value: (v) => v, okOn: 'Фильтры включены', okOff: 'Фильтры выключены' });
   row('Мини-игры', ch.games ? `вкл${ch.roulette ? ' · рулетка' : ''}` : 'выкл', 'games', ch.games, { on: !!ch.games, path: 'games', value: (v) => v, okOn: 'Мини-игры включены', okOff: 'Мини-игры выключены' });
-  row('Очки', ch.points.on ? 'вкл' : 'выкл', 'points', ch.points.on, { on: !!ch.points.on, path: 'points/on', value: (v) => v, okOn: 'Очки включены', okOff: 'Очки выключены' });
   row('Предсказания', S.predLink === undefined ? '…' : S.predLink ? 'подключены' : 'не подключены', 'pred', S.predLink === undefined ? null : S.predLink);
-  row('Магазин', S.purchases.length ? `наград: ${ch.shop.length} · заказов: ${S.purchases.length}` : `наград: ${ch.shop.length}`, 'shop');
-  if (clipsAvailable()) row('Моменты стрима', clipModeText(ch), 'clips', ch.clipMode && ch.clipMode !== 'off' ? true : null);
-}
-
-// ---------- Фильтры чата ----------
-
-const FILTER_HELP = {
-  links: 'Сообщения со ссылками. Сайты из списка разрешены. Одну ссылку конкретному зрителю можно разрешить в чате командой !permit @ник.',
-  caps: 'Сообщения, где слишком много заглавных букв. Короткие сообщения (меньше указанного числа букв) не проверяются.',
-  repeat: 'Одно и то же сообщение от одного зрителя несколько раз подряд (в течение минуты).',
-  emotes: 'Сообщения, где эмоутов больше допустимого.',
-  words: 'Сообщения, где встречается слово или фраза из списка (регистр и «ё» не важны, ищется внутри слова).',
-};
-const FILTER_TEXT_FIELDS = {
-  links: ['allow', 'Разрешённые сайты (через запятую)', 'twitch.tv, youtube.com', 'input'],
-  words: ['list', 'Запрещённые слова и фразы (через запятую)', 'слово1, слово2', 'textarea'],
-};
-
-function fid(kind, key) { return `flt-${kind}-${key}`; }
-
-// Форма фильтров строится один раз: пять одинаковых блоков.
-function showFilterTab(kind) {
-  for (const k of FILTER_KINDS) {
-    const b = $('fblock-' + k);
-    if (b) b.hidden = k !== kind;
-  }
-  for (const t of document.querySelectorAll('#filterTabs [data-ftab]')) t.setAttribute('aria-selected', String(t.dataset.ftab === kind));
-}
-
-function buildFilterForm() {
-  const box = $('filterBlocks');
-  box.replaceChildren();
-  const tabs = $('filterTabs');
-  tabs.replaceChildren();
-  for (const kind of FILTER_KINDS) {
-    tabs.append(el('button', { class: 'ftab', type: 'button', role: 'tab', 'data-ftab': kind, id: 'ftab-' + kind, onclick: () => showFilterTab(kind) }, [
-      el('span', { class: 'dot', id: 'fdot-' + kind, 'aria-hidden': 'true' }), el('span', { text: FILTER_NAMES[kind] }),
-    ]));
-  }
-  for (const kind of FILTER_KINDS) {
-    const rows = [];
-    const toggleLabel = el('span', { class: 'switch-label', id: fid(kind, 'label') });
-    const toggle = el('input', { type: 'checkbox', id: fid(kind, 'on') });
-    toggle.addEventListener('change', () => { toggleLabel.textContent = toggle.checked ? 'Включён' : 'Выключен'; $('fdot-' + kind).classList.toggle('ok', toggle.checked); });
-    rows.push(el('div', { class: 'row between' }, [
-      el('h3', { text: FILTER_NAMES[kind] }),
-      el('label', { class: 'switch' }, [toggle, el('span', { class: 'slider' }), toggleLabel]),
-    ]));
-    rows.push(el('details', { class: 'info' }, [el('summary', { title: 'Подробнее', 'aria-label': 'Подробнее', text: 'i' }), el('p', { class: 'muted', text: FILTER_HELP[kind] })]));
-
-    const fields = [];
-    const action = el('select', { id: fid(kind, 'action') }, [
-      el('option', { value: 'delete', text: 'Удалить сообщение' }),
-      el('option', { value: 'timeout', text: 'Удалить и дать таймаут' }),
-    ]);
-    fields.push(el('label', { class: 'field' }, [el('span', { text: 'Действие' }), action]));
-    fields.push(el('label', { class: 'field' }, [
-      el('span', { text: 'Таймаут, секунд' }),
-      el('input', { id: fid(kind, 'sec'), type: 'text', inputmode: 'numeric', autocomplete: 'off' }),
-    ]));
-    for (const [k, spec] of Object.entries(FILTER_PARAMS[kind] || {})) {
-      fields.push(el('label', { class: 'field' }, [
-        el('span', { text: spec.label }),
-        el('input', { id: fid(kind, k), type: 'text', inputmode: 'numeric', autocomplete: 'off', placeholder: String(spec.def) }),
-      ]));
-    }
-    rows.push(el('div', { class: 'grid3' }, fields));
-
-    const tf = FILTER_TEXT_FIELDS[kind];
-    if (tf) {
-      const [key, label, placeholder, tag] = tf;
-      const input = tag === 'textarea'
-        ? el('textarea', { id: fid(kind, key), rows: '3', maxlength: '1500', spellcheck: 'false', placeholder })
-        : el('input', { id: fid(kind, key), type: 'text', autocomplete: 'off', spellcheck: 'false', placeholder });
-      rows.push(el('label', { class: 'field' }, [el('span', { text: label }), input]));
-    }
-    box.append(el('div', { class: 'editor fblock', id: 'fblock-' + kind }, rows));
-  }
-  showFilterTab(FILTER_KINDS[0]);
-}
-
-function renderFilters(ch) {
-  const f = ch.filters;
-  $('filtersToggle').checked = f.on;
-  $('filtersLabel').textContent = f.on ? 'Включены' : 'Выключены';
-  if (S.dirtyFilters) return;
-  for (const kind of FILTER_KINDS) {
-    const x = f[kind];
-    $(fid(kind, 'on')).checked = x.on;
-    $(fid(kind, 'label')).textContent = x.on ? 'Включён' : 'Выключен';
-    $('fdot-' + kind).classList.toggle('ok', x.on);
-    $(fid(kind, 'action')).value = x.action;
-    $(fid(kind, 'sec')).value = String(x.sec);
-    for (const k of Object.keys(FILTER_PARAMS[kind] || {})) $(fid(kind, k)).value = String(x[k]);
-    if (kind === 'links') $(fid(kind, 'allow')).value = x.allow.split(',').filter(Boolean).join(', ');
-    if (kind === 'words') $(fid(kind, 'list')).value = x.list.split(',').filter(Boolean).join(', ');
-  }
-}
-
-function collectFilterForm() {
-  const form = {};
-  for (const kind of FILTER_KINDS) {
-    form[kind] = { action: $(fid(kind, 'action')).value, sec: $(fid(kind, 'sec')).value };
-    for (const k of Object.keys(FILTER_PARAMS[kind] || {})) form[kind][k] = $(fid(kind, k)).value;
-    if (kind === 'links') form[kind].allow = $(fid(kind, 'allow')).value;
-    if (kind === 'words') form[kind].list = $(fid(kind, 'list')).value;
-  }
-  return form;
-}
-
-async function onFiltersToggle() {
-  const box = $('filtersToggle');
-  box.disabled = true;
-  await save(() => update(channelRef(), { 'filters/on': box.checked }), box.checked ? 'Фильтры включены' : 'Фильтры выключены');
-  box.disabled = false;
-}
-
-async function onFiltersSubmit(ev) {
-  ev.preventDefault();
-  const r = validateFilterSettings(collectFilterForm());
-  if (!r.ok) { setError('filtersError', r.error); return; }
-  setError('filtersError', '');
-  const changes = {};
-  for (const [k, v] of Object.entries(r.value)) changes[`filters/${k}`] = v;
-  for (const kind of FILTER_KINDS) changes[`filters/${kind}/on`] = $(fid(kind, 'on')).checked;
-  $('filtersSave').disabled = true;
-  const ok = await save(() => update(channelRef(), changes), 'Фильтры сохранены');
-  $('filtersSave').disabled = false;
-  if (ok) S.dirtyFilters = false;
-}
-
-// ---------- Очки ----------
-
-function renderPoints(ch) {
-  $('pointsToggle').checked = ch.points.on;
-  $('pointsLabel').textContent = ch.points.on ? 'Включены' : 'Выключены';
-  if (!S.dirtyPoints) {
-    $('ptsPerChat').value = String(ch.points.perChat);
-    $('ptsEveryMin').value = String(ch.points.everyMin);
-    $('ptsDaily').value = String(ch.points.daily);
-    $('ptsMaxBet').value = String(ch.points.maxBet);
-  }
-}
-
-function renderLeaders() {
-  if (!S) return;
-  const list = $('topList');
-  list.replaceChildren();
-  if (S.pointsData === undefined) { $('topEmpty').textContent = 'Загрузка…'; $('topEmpty').hidden = false; $('pointsTotal').textContent = ''; $('ovTop').replaceChildren(); $('ovTopEmpty').textContent = 'Загрузка…'; $('ovTopEmpty').hidden = false; $('ovTopMore').hidden = true; return; }
-  const { total, top } = topOf(S.pointsData, 10);
-  for (const r of top) {
-    list.append(el('li', { class: 'item' }, [
-      el('div', { class: 'item-main' }, [el('div', { class: 'item-name', text: r.nick })]),
-      el('div', { class: 'item-actions' }, [el('span', { class: 'pill ok', text: '🪙 ' + r.b })]),
-    ]));
-  }
-  $('pointsTotal').textContent = total ? `(зрителей с очками: ${total})` : '';
-  $('topEmpty').textContent = 'Пока ни у кого нет очков.';
-  $('topEmpty').hidden = total > 0;
-  renderOverviewTop(top.slice(0, 5), total);
-}
-
-function renderOverviewTop(rows, total) {
-  const ol = $('ovTop');
-  ol.replaceChildren();
-  const max = Math.max(1, ...rows.map((r) => Number(r.b) || 0));
-  rows.forEach((r, i) => {
-    const pct = Math.max(4, Math.round(((Number(r.b) || 0) / max) * 100));
-    const bar = el('span', { class: 'topbar-fill' });
-    bar.style.width = pct + '%';
-    ol.append(el('li', { class: 'toprow' }, [
-      el('span', { class: `rankno r${i + 1}`, text: `#${i + 1}` }),
-      el('span', { class: 'avatar', text: String(r.nick || '?').trim().charAt(0).toUpperCase() || '?', 'aria-hidden': 'true' }),
-      el('span', { class: 'topmain' }, [
-        el('span', { class: 'topname', text: r.nick }),
-        el('span', { class: 'topgauge' }, [bar]),
-      ]),
-      el('span', { class: 'topval', text: `${r.b} очк.` }),
-    ]));
-  });
-  $('ovTopEmpty').textContent = 'Пока ни у кого нет очков.';
-  $('ovTopEmpty').hidden = total > 0;
-  $('ovTopMore').hidden = total === 0;
-}
-
-async function onPointsToggle() {
-  const box = $('pointsToggle');
-  box.disabled = true;
-  await save(() => update(channelRef(), { 'points/on': box.checked }), box.checked ? 'Очки включены' : 'Очки выключены');
-  box.disabled = false;
-}
-
-async function onPointsSubmit(ev) {
-  ev.preventDefault();
-  const r = validatePointsSettings({
-    perChat: $('ptsPerChat').value, everyMin: $('ptsEveryMin').value,
-    daily: $('ptsDaily').value, maxBet: $('ptsMaxBet').value,
-  });
-  if (!r.ok) { setError('pointsError', r.error); return; }
-  setError('pointsError', '');
-  $('pointsSave').disabled = true;
-  const changes = {};
-  for (const [k, v] of Object.entries(r.value)) changes[`points/${k}`] = v;
-  const ok = await save(() => update(channelRef(), changes), 'Настройки очков сохранены');
-  $('pointsSave').disabled = false;
-  if (ok) S.dirtyPoints = false;
-}
-
-async function onPointsReset() {
-  if (!confirm('Обнулить очки всех зрителей этого канала?\n\nЭто нельзя отменить. Обнуление выполнит бот, он должен быть включён.')) return;
-  await save(() => update(channelRef(), { pointsReset: serverTimestamp() }), 'Запрос на обнуление отправлен боту', PERM_HINT);
 }
 
 async function onRouletteChange() {
@@ -2124,115 +1777,6 @@ async function onRouletteChange() {
   box.disabled = true;
   await save(() => update(channelRef(), { roulette: box.checked }), box.checked ? 'Рулетка включена' : 'Рулетка выключена');
   box.disabled = false;
-}
-
-// ---------- Магазин ----------
-
-function renderShop(ch) {
-  const list = $('shopList');
-  list.replaceChildren();
-  ch.shop.forEach((it, index) => {
-    list.append(el('li', { class: 'item' + (S.editingShop?.index === index ? ' editing' : '') }, [
-      el('div', { class: 'item-main' }, [
-        el('div', { class: 'item-name', text: it.name }),
-        el('div', { class: 'item-text', text: `🪙 ${it.cost}` }),
-      ]),
-      el('div', { class: 'item-actions' }, [
-        el('button', { class: 'btn small', type: 'button', text: 'Изменить', onclick: () => editShopItem(index, it) }),
-        el('button', { class: 'btn small danger', type: 'button', text: 'Удалить', onclick: () => deleteShopItem(index, it) }),
-      ]),
-    ]));
-  });
-  $('shopEmpty').hidden = ch.shop.length > 0;
-  if (S.editingShop) {
-    const cur = ch.shop[S.editingShop.index];
-    if (!cur || cur.name !== S.editingShop.old.name || cur.cost !== S.editingShop.old.cost) resetShopForm();
-  }
-}
-
-function resetShopForm() {
-  if (!S) return;
-  S.editingShop = null;
-  $('shopName').value = '';
-  $('shopCost').value = '';
-  $('shopFormTitle').textContent = 'Новая награда';
-  $('shopSave').textContent = 'Добавить награду';
-  $('shopCancel').hidden = true;
-  setError('shopError', '');
-}
-
-function editShopItem(index, old) {
-  S.editingShop = { index, old };
-  $('shopName').value = old.name;
-  $('shopCost').value = String(old.cost);
-  $('shopFormTitle').textContent = 'Изменить награду';
-  $('shopSave').textContent = 'Сохранить изменения';
-  $('shopCancel').hidden = false;
-  setError('shopError', '');
-  renderShop(S.channel);
-  $('shopForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  $('shopName').focus();
-}
-
-async function shopTransaction(mutator) {
-  const res = await runTransaction(ref(db, `channels/${S.active}/shop`), mutator);
-  return res.committed;
-}
-
-async function onShopSubmit(ev) {
-  ev.preventDefault();
-  const r = validateShopItem($('shopName').value, $('shopCost').value);
-  if (!r.ok) { setError('shopError', r.error); return; }
-  const editing = S.editingShop;
-  if (!editing && S.channel.shop.length >= SHOP_MAX) { setError('shopError', `Достигнут максимум: ${SHOP_MAX} наград. Удалите ненужную.`); return; }
-  setError('shopError', '');
-  $('shopSave').disabled = true;
-  let committed = false;
-  const ok = await save(async () => {
-    committed = await shopTransaction(editing ? shopEdit(editing.index, editing.old, r.value) : shopAdd(r.value));
-  });
-  $('shopSave').disabled = false;
-  if (!ok) return;
-  if (committed) { toast(editing ? 'Награда изменена' : 'Награда добавлена', 'ok'); resetShopForm(); }
-  else toast('Список изменился или достигнут лимит. Проверьте список и повторите.', 'err');
-}
-
-async function deleteShopItem(index, old) {
-  if (!confirm(`Удалить награду «${old.name}»?`)) return;
-  let committed = false;
-  const ok = await save(async () => { committed = await shopTransaction(shopRemove(index, old)); });
-  if (!ok) return;
-  if (committed) { toast('Награда удалена', 'ok'); if (S.editingShop) resetShopForm(); }
-  else toast('Список изменился. Проверьте его и повторите.', 'err');
-}
-
-// ---------- Заказы ----------
-
-function renderOrders() {
-  if (!S) return;
-  const list = $('orderList');
-  list.replaceChildren();
-  const now = Date.now();
-  for (const o of S.purchases) {
-    list.append(el('li', { class: 'item' }, [
-      el('div', { class: 'item-main' }, [
-        el('div', { class: 'item-name', text: `${o.user}: ${o.item}` }),
-        el('div', { class: 'item-text', text: `🪙 ${o.cost}${o.at ? ', ' + formatAgo(now - o.at) : ''}` }),
-      ]),
-      el('div', { class: 'item-actions' }, [
-        el('button', { class: 'btn small', type: 'button', text: 'Выполнено', onclick: () => completeOrder(o.id) }),
-      ]),
-    ]));
-  }
-  $('orderEmpty').hidden = S.purchases.length > 0;
-  const badge = $('shopBadge');
-  badge.hidden = S.purchases.length === 0;
-  badge.textContent = String(S.purchases.length);
-  if (S.channel) renderSummary(S.channel);
-}
-
-async function completeOrder(id) {
-  await save(() => set(ref(db, `purchases/${S.active}/${id}`), null), 'Заказ выполнен');
 }
 
 // ---------- Свои команды: права, кулдаун, алиасы ----------
@@ -2796,7 +2340,6 @@ function fillBotName() {
 
 function bindUi() {
   initExtras();
-  $('ovTopMore').addEventListener('click', () => onNavClick('points'));
   $('navMore').addEventListener('click', () => {
     const open = $('sideNav').classList.toggle('more-open');
     document.body.classList.toggle('nav-more', open);
@@ -2810,7 +2353,6 @@ function bindUi() {
   });
   $('statMode24').addEventListener('click', () => onStatMode('24h'));
   $('statMode14').addEventListener('click', () => onStatMode('14d'));
-  buildFilterForm();
 
   $('loginBtn').addEventListener('click', startLogin);
   $('linkRetry').addEventListener('click', startLogin);
@@ -2840,25 +2382,12 @@ function bindUi() {
   $('accForm').addEventListener('submit', onAccountAdd);
   $('gamesToggle').addEventListener('change', onGamesChange);
   $('autoPredToggle').addEventListener('change', onAutoPredChange);
-  initClips({ ctx: () => ({ nick: S?.active || null, isOwn: S ? isOwn() : false, isAdmin: !!S?.isAdmin }), onGate: () => { if (S && S.panel) showPanel(S.panel); }, toast, saveSetting: (patch, msg) => save(() => update(channelRef(), patch), msg) });
-  initCabinetExtras({ ctx: () => ({ nick: S?.active || null, isOwn: S ? isOwn() : false }), toast });
   $('modForm').addEventListener('submit', onModAdd);
   $('chanSelect').addEventListener('change', () => switchChannel($('chanSelect').value));
   for (const b of document.querySelectorAll('.navbtn[data-nav]')) b.addEventListener('click', () => onNavClick(b.dataset.nav));
-  $('pointsToggle').addEventListener('change', onPointsToggle);
-  $('pointsForm').addEventListener('submit', onPointsSubmit);
-  for (const id of ['ptsPerChat', 'ptsEveryMin', 'ptsDaily', 'ptsMaxBet']) $(id).addEventListener('input', () => { if (S) S.dirtyPoints = true; });
-  $('pointsReset').addEventListener('click', onPointsReset);
   $('predConnect').addEventListener('click', startPredConnect);
   $('predDisconnect').addEventListener('click', onPredDisconnect);
   $('rouletteToggle').addEventListener('change', onRouletteChange);
-  $('shopForm').addEventListener('submit', onShopSubmit);
-  $('shopCancel').addEventListener('click', resetShopForm);
-
-  // фильтры чата
-  $('filtersToggle').addEventListener('change', onFiltersToggle);
-  $('filtersForm').addEventListener('submit', onFiltersSubmit);
-  for (const evName of ['input', 'change']) $('filterBlocks').addEventListener(evName, () => { if (S) S.dirtyFilters = true; });
 
   $('timerToggle').addEventListener('change', onTimerToggle);
   $('intervalForm').addEventListener('submit', onIntervalSubmit);

@@ -49,9 +49,6 @@ function renderProfile(p) {
     $('pfRankId').textContent = `${p.rank.name}#${p.rank.tag}`;
   }
   $('pfTiles').replaceChildren(
-    tile('Очки', nf(p.points.balance)),
-    tile('Место по очкам', p.points.place ? `#${p.points.place}` : '—'),
-    tile('Серия !daily', `${p.points.daily || 0} дн.`),
     tile('Сообщений', nf(p.chat.msgs)),
     tile('Дней в чате', nf(p.chat.days)),
     tile('Серия дней', `${p.chat.streak} дн.`),
@@ -72,7 +69,6 @@ function renderBoards(c, lb) {
     const ol = $(id);
     ol.replaceChildren(...(rows.length ? rows.map((r) => h('li', {}, [h('a', { href: profileLink(c, r.user), text: r.user, translate: 'no' }), h('em', { text: f(r), translate: 'no' })])) : [h('p', { class: 'muted', text: 'Пока пусто' })]));
   };
-  fill('pfTopPts', lb.points, (r) => nf(r.balance));
   fill('pfTopRank', lb.ranks, (r) => `${r.tier}${r.tid >= 3 ? ` · ${r.rr} RR` : ''}`);
 }
 

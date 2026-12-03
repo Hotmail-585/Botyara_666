@@ -324,7 +324,7 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 .assist-head .logo { width: 34px; height: 34px; }
 .assist-head strong { display: block; line-height: 1.2; }
 .assist-head span.sub { color: var(--muted); font-size: .78rem; }
-.assist-head .head-act { margin-left: auto; padding: 5px 10px; font-size: .8rem; white-space: nowrap; }
+
 .fab .pip { top: 2px; left: auto; right: 4px; border-color: var(--accent); background: #fff; }
 .msg.sys { align-self: center; background: transparent; border: 1px dashed var(--border); color: var(--muted); font-size: .85rem; text-align: center; }
 .msg .meta { display: block; margin-top: 4px; font-size: .72rem; opacity: .75; }
@@ -384,7 +384,6 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 #panel-music .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); margin-right: 8px; }
 #panel-music .dot.on { background: var(--ok); } #panel-music .dot.wait { background: var(--warn); }
 
-
 /* ---------- Страница входа ---------- */
 #view-login .lg { max-width: 520px; margin: 6vh auto 0; display: grid; gap: 18px; }
 #view-login .lg-card {
@@ -416,7 +415,7 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 .assist { height: min(560px, calc(100vh - 36px)); height: min(560px, calc(100dvh - 36px)); }
 .assist-head > div { min-width: 0; flex: 1; }
 .assist-head strong, .assist-head span.sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.assist-head .head-act { margin-left: 0; flex: none; }
+
 .assist-form { align-items: flex-end; }
 .assist-form textarea { height: 42px; min-height: 42px; padding: 9px 12px; line-height: 1.4; overflow-y: auto; text-overflow: ellipsis; }
 .assist-form textarea::placeholder { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
@@ -425,11 +424,10 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 @media (max-width: 520px) {
   .assist { height: min(80vh, 620px); height: min(80dvh, 620px); }
   .assist-head span.sub { display: none; }
-  .assist-head .head-act { font-size: .75rem; padding: 5px 9px; }
+  
   .fab { right: 12px; bottom: 12px; min-height: 46px; }
   .assist-form { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 }
-
 
 /* «Что нового»: метки пунктов */
 .rel ul { list-style: none; padding-left: 0; gap: 10px; }
