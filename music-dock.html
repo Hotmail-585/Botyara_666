@@ -170,7 +170,7 @@ let monOn = lsGet('music_mon_on', '0') === '1';
 const savedMonVol = Number(lsGet('music_mon_vol', '50'));
 let monVol = Number.isFinite(savedMonVol) ? Math.max(0, Math.min(100, savedMonVol)) : 50;
 let myt = null, mytReady = false, ytApiLoading = false, ytApiFailed = false, scmon = null, scmonReady = false, scApiLoading = false, scApiFailed = false;
-let mon = { key: '', src: '', loaded: false, playing: null, seq: 0 };
+let mon = { key: '', src: '', loaded: false, playing: null, ended: false, seq: 0 };
 const monSay = (m, bad) => { $('monSt').className = 'mute' + (bad ? ' err' : ''); $('monSt').textContent = m ? t(m) : ''; };
 const monSetVolume = () => {
   try { if (mytReady) myt.setVolume(monVol); } catch { /* Player may be changing tracks */ }
@@ -213,6 +213,7 @@ function initYt() {
   myt = new YT.Player('myt', { height: '2', width: '2', playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
     events: {
       onReady: () => { mytReady = true; try { myt.setVolume(monVol); } catch { /* */ } monSync(); },
+      onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) mon.ended = true; },
       onError: () => monSay('YouTube не смог проиграть этот трек у вас в доке (в OBS он может играть)', true),
     } });
 }
@@ -303,7 +304,7 @@ function monSync() {
   monLoadYt();
   if (!mytReady) return;
   if (mon.key !== w.it.key || mon.src !== src || !mon.loaded) {
-    mon.key = w.it.key; mon.src = src; mon.loaded = true; mon.playing = w.playing; mon.seq++;
+    mon.key = w.it.key; mon.src = src; mon.loaded = true; mon.playing = w.playing; mon.ended = false; mon.seq++;
     monSay('');
     if (w.playing) myt.loadVideoById({ videoId: w.it.id, startSeconds: w.pos });
     else myt.cueVideoById({ videoId: w.it.id, startSeconds: w.pos });
@@ -311,7 +312,16 @@ function monSync() {
   }
   try {
     monSetVolume();
+    if (mon.ended) {
+      if (w.pos > 5) return;
+      mon.ended = false;
+      if (w.playing) myt.loadVideoById({ videoId: w.it.id, startSeconds: 0 });
+      else myt.cueVideoById({ videoId: w.it.id, startSeconds: 0 });
+      mon.playing = w.playing;
+      return;
+    }
     const playerState = myt.getPlayerState();
+    if (playerState === YT.PlayerState.ENDED) { mon.ended = true; return; }
     if (w.playing && playerState !== 1 && playerState !== 3) myt.playVideo();
     else if (!w.playing && (playerState === 1 || playerState === 3)) myt.pauseVideo();
     mon.playing = w.playing;
@@ -324,7 +334,7 @@ function monStop() {
   if (mon.key || mon.loaded) {
     try { if (mytReady) myt.pauseVideo(); } catch { /* */ }
     try { if (scmonReady) scmon.pause(); } catch { /* */ }
-    mon.key = ''; mon.src = ''; mon.loaded = false; mon.playing = null; mon.seq++;
+    mon.key = ''; mon.src = ''; mon.loaded = false; mon.playing = null; mon.ended = false; mon.seq++;
   }
 }
 function scUrlOf(item) {
