@@ -249,13 +249,15 @@ function monSync(force) {
           frame.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(scUrl(it)) + '&auto_play=true&visual=false';
           mscw = window.SC.Widget(frame);
           mscw.bind(window.SC.Widget.Events.READY, after);
+          mscw.bind(window.SC.Widget.Events.FINISH, () => { if (mon.src === 'sc') mon.ended = true; });
           mscw.bind(window.SC.Widget.Events.ERROR, () => monSay('SoundCloud не смог проиграть этот трек у вас в доке', true));
         } else mscw.load(scUrl(it), { auto_play: true, visual: false, callback: after });
       });
     }
     return;
   }
-  if (!mon.loaded) return;
+  if (!mon.loaded || mon.ended) return;                  // трек у дока закончился: не запускаем его заново, ждём следующий
+  if (state.dur && w.pos >= state.dur - 1.5) return;     // в самом конце не перематываем и не перезапускаем
   // тот же трек: пауза/продолжить и подтяжка позиции
   if (mon.src === 'yt' && mytReady) {
     try {

@@ -311,6 +311,14 @@ onValue(P('bans'), (s) => { bans = s.val() || {}; });
 
 // ───── прогресс и состояние для панелей ─────
 setInterval(() => { const { pos, dur } = position(); const f = $('fill'); if (f) f.style.width = dur ? Math.min(100, pos / dur * 100) + '%' : '0'; const t = $('time'); if (t) t.textContent = dur ? `${mmss(pos)} / ${mmss(dur)}` : ''; }, 500);
+// Страховка для SoundCloud: если трек дошёл до конца, а событие FINISH не пришло, считаем его сыгранным
+let scLast = -1, scStuck = 0;
+setInterval(() => {
+  if (!cur || cur.item.src !== 'sc' || paused || stopped || !scDur) { scLast = -1; scStuck = 0; return; }
+  if (scPos >= scDur - 2 && scPos === scLast) scStuck += 1; else scStuck = 0;
+  scLast = scPos;
+  if (scStuck >= 3) { scStuck = 0; finish('played'); }
+}, 1000);
 let lastState = '';
 setInterval(() => {
   const { pos, dur } = position();
