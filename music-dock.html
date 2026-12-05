@@ -167,7 +167,9 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
 const savedMonVol = Number(lsGet('music_mon_vol', '50'));
 let monVol = Number.isFinite(savedMonVol) ? Math.max(0, Math.min(100, savedMonVol)) : 50;
 let myt = null, mytReady = false, ytApiLoading = false, scmon = null, scmonReady = false, scApiLoading = false;
-let mon = { key: '', src: '', loaded: false, playing: null, ended: false, seq: 0 };
+let mon = { key: '', src: '', loaded: false, playing: null, ended: false, allowRewind: false, seq: 0 };
+let monEndedKey = '';
+let monCommandN = null, monCommandReady = false;
 const monSay = (m, bad) => { $('monSt').className = 'mute' + (bad ? ' err' : ''); $('monSt').textContent = m ? t(m) : ''; };
 const monSetVolume = () => {
   try { if (mytReady) myt.setVolume(monVol); } catch { /* Player may be changing tracks */ }
@@ -212,7 +214,9 @@ function initYt() {
   myt = new YT.Player('myt', { height: '2', width: '2', playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
     events: {
       onReady: () => { mytReady = true; monSetVolume(); monSync(); },
-      onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) mon.ended = true; },
+      onStateChange: (e) => {
+        if (e.data === YT.PlayerState.ENDED && mon.key) { mon.ended = true; monEndedKey = mon.key; }
+      },
       onError: () => monSay('YouTube не смог проиграть этот трек у вас в доке (в OBS он может играть)', true),
     } });
 }
@@ -238,11 +242,17 @@ function monInitSc() {
   frame.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(scUrlOf(w.it)) + '&auto_play=false&visual=false';
   scmon = window.SC.Widget(frame);
   const events = window.SC.Widget.Events;
-  scmon.bind(events.READY, () => { scmonReady = true; monSetVolume(); monSync(); });
+  scmon.bind(events.READY, () => {
+    scmonReady = true; monSetVolume();
+    try { scmon.setLoop(false); } catch { /* Older widget versions may not expose loop control */ }
+    monSync();
+  });
+  if (events.FINISH) scmon.bind(events.FINISH, () => { if (mon.key) { mon.ended = true; monEndedKey = mon.key; } });
   if (events.ERROR) scmon.bind(events.ERROR, () => monSay('SoundCloud не смог проиграть этот трек у вас в доке', true));
 }
 function monApplySc() {
   if (!scmonReady || mon.src !== 'sc' || !mon.key) return;
+  if (mon.ended || monEndedKey === mon.key) { try { scmon.pause(); } catch { /* */ } return; }
   const seq = mon.seq;
   const w = wanted();
   if (!w.it || w.it.key !== mon.key || w.it.src !== 'sc') return;
@@ -256,18 +266,34 @@ function monApplySc() {
       if (seq !== mon.seq) return;
       const latest = wanted();
       if (!latest.it || latest.it.key !== mon.key) return;
-      if (Math.abs((ms || 0) / 1000 - latest.pos) > 5) scmon.seekTo(Math.max(0, latest.pos) * 1000);
+      const drift = latest.pos - (ms || 0) / 1000;
+      if (drift > 5 || (drift < -5 && mon.allowRewind)) {
+        scmon.seekTo(Math.max(0, latest.pos) * 1000);
+        mon.allowRewind = false;
+      }
     });
   } catch (e) { monSay('SoundCloud не смог проиграть этот трек у вас в доке', true); }
 }
 function monStop() {
   try { if (mytReady) myt.pauseVideo(); } catch { /* */ }
   try { if (scmonReady) scmon.pause(); } catch { /* */ }
-  mon.key = ''; mon.src = ''; mon.loaded = false; mon.playing = null; mon.ended = false; mon.seq++;
+  mon.key = ''; mon.src = ''; mon.loaded = false; mon.playing = null; mon.ended = false; mon.allowRewind = false; mon.seq++;
 }
 function monSync() {
+  const c = control.cmd;
+  if (!monCommandReady) {
+    monCommandN = c && c.n;
+    monCommandReady = true;
+  } else if (c && c.n !== monCommandN) {
+    monCommandN = c.n;
+    if (c.a === 'restart' || (c.a === 'seek' && Number(c.d) < 0)) {
+      mon.allowRewind = true;
+      if (state.id && monEndedKey === state.id) { monEndedKey = ''; mon.ended = false; }
+    }
+  }
   const w = wanted();
   if (!w.it) { if (mon.key) monStop(); return; }
+  if (monEndedKey === w.it.key) { if (mon.key) monStop(); return; }
   const src = w.it.src === 'sc' ? 'sc' : 'yt';
   monBox();
   if (src === 'sc') {
@@ -276,7 +302,8 @@ function monSync() {
     if (!scmon) { monInitSc(); return; }
     if (!scmonReady) return;
     if (mon.key !== w.it.key || mon.src !== src || !mon.loaded) {
-      mon.key = w.it.key; mon.src = src; mon.loaded = true; mon.playing = null; mon.seq++;
+      monEndedKey = '';
+      mon.key = w.it.key; mon.src = src; mon.loaded = true; mon.playing = null; mon.allowRewind = false; mon.seq++;
       const seq = mon.seq;
       try { scmon.load(scUrlOf(w.it), { auto_play: false, visual: false, callback: () => { if (seq === mon.seq) monApplySc(); } }); }
       catch (e) { monSay('SoundCloud не смог проиграть этот трек у вас в доке', true); }
@@ -289,7 +316,8 @@ function monSync() {
   monLoadYt();
   if (!mytReady) return;
   if (mon.key !== w.it.key || mon.src !== src || !mon.loaded) {
-    mon.key = w.it.key; mon.src = src; mon.loaded = true; mon.playing = w.playing; mon.ended = false; mon.seq++;
+    monEndedKey = '';
+    mon.key = w.it.key; mon.src = src; mon.loaded = true; mon.playing = w.playing; mon.ended = false; mon.allowRewind = false; mon.seq++;
     monSay('');
     if (w.playing) myt.loadVideoById({ videoId: w.it.id, startSeconds: w.pos });
     else myt.cueVideoById({ videoId: w.it.id, startSeconds: w.pos });
@@ -297,21 +325,18 @@ function monSync() {
   }
   try {
     monSetVolume();
-    if (mon.ended) {
-      if (w.pos > 5) return;
-      mon.ended = false;
-      if (w.playing) myt.loadVideoById({ videoId: w.it.id, startSeconds: 0 });
-      else myt.cueVideoById({ videoId: w.it.id, startSeconds: 0 });
-      mon.playing = w.playing;
-      return;
-    }
+    if (mon.ended) return;
     const playerState = myt.getPlayerState();
-    if (playerState === YT.PlayerState.ENDED) { mon.ended = true; return; }
+    if (playerState === YT.PlayerState.ENDED) { mon.ended = true; monEndedKey = mon.key; return; }
     if (w.playing && playerState !== YT.PlayerState.PLAYING && playerState !== YT.PlayerState.BUFFERING) myt.playVideo();
     else if (!w.playing && (playerState === YT.PlayerState.PLAYING || playerState === YT.PlayerState.BUFFERING)) myt.pauseVideo();
     mon.playing = w.playing;
     if (playerState === YT.PlayerState.PLAYING || playerState === YT.PlayerState.PAUSED) {
-      if (Math.abs(myt.getCurrentTime() - w.pos) > 5) myt.seekTo(w.pos, true);
+      const drift = w.pos - myt.getCurrentTime();
+      if (drift > 5 || (drift < -5 && mon.allowRewind)) {
+        myt.seekTo(w.pos, true);
+        mon.allowRewind = false;
+      }
     }
   } catch (e) { monSay('YouTube не смог проиграть этот трек у вас в доке (в OBS он может играть)', true); }
 }
