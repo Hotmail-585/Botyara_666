@@ -175,9 +175,8 @@ const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === 
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
 let monOn = lsGet('music_mon_on', '0') === '1';
 let monVol = Math.max(0, Math.min(100, Number(lsGet('music_mon_vol', '50')) || 0));
-let myt = null, mytReady = false, mscw = null, mscReady = false;
+let myt = null, mytReady = false;
 let mon = { key: '', src: '', loaded: false, seq: 0 };    // что сейчас загружено у дока
-const DRIFT = 2.5;                                          // на сколько секунд можно разойтись с OBS
 const monSay = (m, bad) => { $('monSt').className = 'mute' + (bad ? ' err' : ''); $('monSt').textContent = m ? t(m) : ''; };
 function monBox() {
   if (document.getElementById('monBox')) return;
@@ -204,14 +203,6 @@ function initYt() {
       onError: () => monSay('YouTube не смог проиграть этот трек у вас в доке (в OBS он может играть)', true),
     } });
 }
-function monLoadSc(cb) {
-  if (window.SC && window.SC.Widget) return cb();
-  if (document.getElementById('scApiScript')) { setTimeout(() => monLoadSc(cb), 300); return; }
-  const sc = document.createElement('script'); sc.id = 'scApiScript'; sc.src = 'https://w.soundcloud.com/player/api.js';
-  sc.onload = cb; sc.onerror = () => monSay('Не удалось загрузить плеер SoundCloud', true);
-  document.head.appendChild(sc);
-}
-const scUrl = (i) => (String(i.url || '').startsWith('https://') ? i.url : `https://api.soundcloud.com/tracks/${String(i.id).slice(2)}`);
 // Где должен быть трек сейчас по данным OBS (секунды) и играет ли он
 function wanted() {
   const alive = state.at && Date.now() - state.at < 40000;
@@ -223,56 +214,40 @@ function wanted() {
 }
 function monStop() {
   try { if (mytReady) myt.pauseVideo(); } catch { /* */ }
-  try { if (mscw) mscw.pause(); } catch { /* */ }
   mon.key = ''; mon.loaded = false; mon.seq++;
 }
+// SoundCloud у дока не играем: виджеты SoundCloud в доке и в источнике OBS делят одно хранилище браузера и могут
+// глушить друг друга. Поэтому SoundCloud-треки слышно только через OBS (мониторинг источника).
 function monSync(force) {
   if (!monOn) return;
   const w = wanted();
   if (!w.it) { if (mon.key) monStop(); monSay(state.at && Date.now() - state.at < 40000 ? '' : 'Плеер в OBS не отвечает, звук здесь выключен'); return; }
-  monSay('');
   const it = w.it;
+  if (it.src === 'sc') {
+    if (mon.key !== it.key) { monStop(); mon.key = it.key; mon.src = 'sc'; }
+    monSay('SoundCloud здесь не играет: слушайте его через мониторинг источника в OBS');
+    return;
+  }
+  monSay('');
   if (it.key !== mon.key || force) {                      // новый трек: загружаем и сразу перематываем
-    mon = { key: it.key, src: it.src === 'sc' ? 'sc' : 'yt', loaded: false, seq: mon.seq + 1 };
-    const seq = mon.seq;
-    if (mon.src === 'yt') {
-      try { if (mscw) mscw.pause(); } catch { /* */ }
-      monLoadYt();
-      if (mytReady) { myt.loadVideoById({ videoId: it.id, startSeconds: Math.floor(w.pos) }); myt.setVolume(monVol); mon.loaded = true; if (!w.playing) setTimeout(() => { try { myt.pauseVideo(); } catch { /* */ } }, 600); }
-    } else {
-      try { if (mytReady) myt.pauseVideo(); } catch { /* */ }
-      monLoadSc(() => {
-        if (seq !== mon.seq) return;
-        const frame = $('msc');
-        const after = () => { if (seq !== mon.seq) return; try { mscw.setVolume(monVol); mscw.seekTo(Math.floor(w.pos) * 1000); if (!w.playing) mscw.pause(); } catch { /* */ } mon.loaded = true; };
-        if (!mscw) {
-          frame.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(scUrl(it)) + '&auto_play=true&visual=false';
-          mscw = window.SC.Widget(frame);
-          mscw.bind(window.SC.Widget.Events.READY, after);
-          mscw.bind(window.SC.Widget.Events.FINISH, () => { if (mon.src === 'sc') mon.ended = true; });
-          mscw.bind(window.SC.Widget.Events.ERROR, () => monSay('SoundCloud не смог проиграть этот трек у вас в доке', true));
-        } else mscw.load(scUrl(it), { auto_play: true, visual: false, callback: after });
-      });
+    mon = { key: it.key, src: 'yt', loaded: false, seq: mon.seq + 1, seekAt: Date.now() };
+    monLoadYt();
+    if (mytReady) {
+      myt.loadVideoById({ videoId: it.id, startSeconds: Math.floor(w.pos) }); myt.setVolume(monVol); mon.loaded = true;
+      if (!w.playing) setTimeout(() => { try { myt.pauseVideo(); } catch { /* */ } }, 600);
     }
     return;
   }
-  if (!mon.loaded || mon.ended) return;                  // трек у дока закончился: не запускаем его заново, ждём следующий
+  if (!mon.loaded || !mytReady) return;
   if (state.dur && w.pos >= state.dur - 1.5) return;     // в самом конце не перематываем и не перезапускаем
-  // тот же трек: пауза/продолжить и подтяжка позиции
-  if (mon.src === 'yt' && mytReady) {
-    try {
-      const st = myt.getPlayerState();
-      if (!w.playing) { if (st === 1) myt.pauseVideo(); return; }
-      if (st === 2 || st === 5 || st === -1) myt.playVideo();
-      if (Math.abs(myt.getCurrentTime() - w.pos) > DRIFT) myt.seekTo(w.pos, true);
-    } catch { /* */ }
-  } else if (mon.src === 'sc' && mscw) {
-    try {
-      if (!w.playing) { mscw.pause(); return; }
-      mscw.isPaused((p) => { if (p) mscw.play(); });
-      mscw.getPosition((ms) => { if (Math.abs(ms / 1000 - w.pos) > DRIFT) mscw.seekTo(Math.floor(w.pos) * 1000); });
-    } catch { /* */ }
-  }
+  try {
+    const st = myt.getPlayerState();
+    if (!w.playing) { if (st === 1) myt.pauseVideo(); return; }
+    if (st === 2 || st === 5) myt.playVideo();
+    // Позицию подтягиваем только когда трек реально играет, не чаще раза в 8 секунд и при заметном расхождении:
+    // пока видео грузится, плеер отдаёт позицию 0, и частые перемотки не давали ему запуститься.
+    if (st === 1 && Date.now() - (mon.seekAt || 0) > 8000 && Math.abs(myt.getCurrentTime() - w.pos) > 4) { mon.seekAt = Date.now(); myt.seekTo(w.pos, true); }
+  } catch { /* */ }
 }
 function applyMon() {
   $('monOn').checked = monOn; $('monVol').value = monVol; $('monN').textContent = monVol;
@@ -283,7 +258,6 @@ $('monOn').onchange = (e) => { monOn = e.target.checked; lsSet('music_mon_on', m
 $('monVol').oninput = (e) => {
   monVol = Number(e.target.value); $('monN').textContent = monVol; lsSet('music_mon_vol', String(monVol));
   try { if (mytReady) myt.setVolume(monVol); } catch { /* */ }
-  try { if (mscw) mscw.setVolume(monVol); } catch { /* */ }
 };
 setInterval(() => monSync(false), 1000);
 applyMon();

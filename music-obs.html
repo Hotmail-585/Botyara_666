@@ -167,17 +167,22 @@ function stopPlayers() {
 }
 
 // ───── очередь ─────
+const finished = new Set();                 // ключи треков, которые уже доиграли: второй раз их не запускаем, даже если удаление из очереди не удалось
 async function finish(result) {
   if (!cur) return;
   const { item } = cur;
   cur = null;
+  finished.add(item.key);
   stopPlayers();
   render();
+  // Сначала убираем трек из очереди (иначе он начнёт играть заново), потом пишем историю
+  for (let i = 0; i < 3; i++) {
+    try { await remove(P(`queue/${item.key}`)); finished.delete(item.key); break; } catch (e) { if (i === 2) showMsg('Не удалось убрать трек из очереди: ' + e.message); else await new Promise((r) => setTimeout(r, 1500)); }
+  }
   try {
     await push(P('history'), { id: item.id, title: item.title, channel: item.channel || '', from: item.from || '', source: item.source || '', src: item.src || '', url: item.url || '', thumb: item.thumb || '', ts: Date.now(), result });
-    await remove(P(`queue/${item.key}`));
     pruneHistory();
-  } catch (e) { showMsg('Не удалось обновить очередь: ' + e.message); }
+  } catch (e) { showMsg('Не удалось записать историю: ' + e.message); }
   tick();
 }
 let pruning = false;
@@ -203,7 +208,8 @@ async function tick() {
     if (!items.some((i) => i.key === cur.item.key)) { stopPlayers(); cur = null; render(); }   // трек удалили из панели
     else return;
   }
-  const item = items.find((i) => i.status === 'playing') || items.find((i) => i.status === 'approved');
+  const todo = items.filter((i) => !finished.has(i.key));
+  const item = todo.find((i) => i.status === 'playing') || todo.find((i) => i.status === 'approved');
   if (!item) { render(); maybeFallback(); return; }
   starting = true;
   try {
