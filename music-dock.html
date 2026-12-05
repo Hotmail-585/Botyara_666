@@ -42,13 +42,13 @@
   <div id="sub" class="mute"></div>
   <div class="bar"><div id="fill"></div></div>
   <div class="btns">
-    <button id="bPrev" title="Назад (предыдущий трек)">⏮</button>
+    <button id="bPrev" title="Сначала текущий трек">⏮</button>
     <button id="bPlay" class="acc" title="Играть">▶</button>
     <button id="bPause" title="Пауза / продолжить">⏸</button>
     <button id="bSkip" title="Пропустить">⏭</button>
   </div>
   <div class="btns" style="margin-top:6px">
-    <button id="bBack10">⏪ 10с</button><button id="bFwd10">10с ⏩</button><button id="bRestart">↺ сначала</button>
+    <button id="bBack10">⏪ 10с</button><button id="bFwd10">10с ⏩</button>
   </div>
   <div class="row"><span class="mute" title="Громкость на стриме (для зрителей)">📡 зрителям</span><input type="range" id="vol" min="0" max="100"><span class="mute" id="volN"></span></div>
   <div class="row"><label class="mute" title="Док отдельно воспроизводит текущий трек только для вас; эта громкость не меняет звук в OBS."><input type="checkbox" id="monOn"> 🎧 слушать здесь</label><input type="range" id="monVol" min="0" max="100"><span class="mute" id="monN"></span></div>
@@ -65,7 +65,6 @@
 </div>
 
 <div class="card"><h2>Очередь</h2><div id="queue" class="mute">пусто</div></div>
-<div class="card"><h2>Последние заказы</h2><div id="log" class="mute">пока нет</div></div>
 </div>
 
 <div id="paneBans" class="pane" hidden>
@@ -109,11 +108,6 @@ onValue(P('control'), (s) => {
   $('bPause').textContent = control.paused ? '▶ дальше' : '⏸'; renderNow();
 });
 onValue(P('state'), (s) => { state = s.val() || {}; renderNow(); });
-onValue(P('log'), (s) => {
-  const list = Object.values(s.val() || {}).sort((a, b) => b.at - a.at).slice(0, 8);
-  $('log').innerHTML = list.length ? list.map((l) => `<div class="item"><div class="t"><b class="${l.result === 'added' ? 'ok' : 'err'}">${l.result === 'added' ? '✔' : '✖'} ${esc(l.user)}</b><span class="mute">${esc(l.result === 'added' ? t(l.reason) : t('отклонён: {0}', t(l.reason)))}</span></div></div>`).join('') : 'пока нет';
-});
-
 function renderNow() {
   const it = queue.find((i) => i.status === 'playing') || queue.find((i) => i.key === state.id);
   const alive = state.at && Date.now() - state.at < 40000;
@@ -155,13 +149,12 @@ $('bBanCurT').onclick = async () => { const it = curItem(); if (it && confirm(`�
 $('bBanCurU').onclick = async () => { const it = curItem(); if (it && !String(it.from).startsWith('📂') && confirm(`Забанить зрителя ${it.from}?`)) await banUser(it.from); };
 
 // ───── управление ─────
-$('bPrev').onclick = () => cmd('prev');
+$('bPrev').onclick = () => cmd('restart');
 $('bSkip').onclick = () => cmd('skip');
 $('bPlay').onclick = () => update(P('control'), { stopped: false, paused: false });
 $('bStop').onclick = () => update(P('control'), { stopped: true });
 $('bBack10').onclick = () => cmd('seek', -10);
 $('bFwd10').onclick = () => cmd('seek', 10);
-$('bRestart').onclick = () => cmd('restart');
 $('vol').oninput = (e) => { $('volN').textContent = e.target.value; };
 $('vol').onchange = (e) => update(P('control'), { volume: Number(e.target.value) });
 setInterval(renderNow, 5000);

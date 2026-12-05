@@ -164,11 +164,11 @@ function bindPlayer() {
     const list = Object.values(s.val() || {}).sort((a, b) => b.at - a.at).slice(0, 20);
     $('orders').innerHTML = list.length ? list.map((l) => `<div class="item"><div class="t"><b class="${l.result === 'added' ? 'ok' : 'err'}">${l.result === 'added' ? '✔' : '✖'} ${esc(l.user)}</b><span class="mute">${esc(l.text || '')} → ${esc(l.result === 'added' ? t(l.reason) : t('отклонён: {0}', t(l.reason)))} · ${new Date(l.at).toLocaleTimeString(locale())}</span></div></div>`).join('') : 'пока нет';
   });
-  $('bPrev').onclick = () => cmd('prev'); $('bSkip').onclick = () => cmd('skip');
+  $('bPrev').onclick = () => cmd('restart'); $('bSkip').onclick = () => cmd('skip');
   $('bPlay').onclick = () => update(P('control'), { stopped: false, paused: false });
   $('bStop').onclick = () => update(P('control'), { stopped: true });
   $('bPause').onclick = () => update(P('control'), control.stopped ? { stopped: false, paused: false } : { paused: !control.paused });
-  $('bBack10').onclick = () => cmd('seek', -10); $('bFwd10').onclick = () => cmd('seek', 10); $('bRestart').onclick = () => cmd('restart');
+  $('bBack10').onclick = () => cmd('seek', -10); $('bFwd10').onclick = () => cmd('seek', 10);
   $('vol').onchange = (e) => update(P('control'), { volume: Number(e.target.value) });
   $('manualAdd').onclick = addManual;
   $('queue').onclick = async (e) => {

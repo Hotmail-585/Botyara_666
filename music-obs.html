@@ -55,7 +55,7 @@ const P = (sub) => ref(db, `musicPlayer/${key}/${sub}`);
 
 let items = [];          // очередь по времени добавления
 let cur = null;          // { item }
-let starting = false, busyCmd = false, rerun = false;
+let starting = false, rerun = false;
 let volume = 50, paused = false, stopped = false;
 let lastCmd = null;
 let fb = {}, playlists = {}, bans = {};
@@ -201,7 +201,7 @@ async function returnCurrent() {            // «стоп»: трек возвр
   render();
 }
 async function tick() {
-  if (starting || busyCmd) { rerun = true; return; }
+  if (starting) { rerun = true; return; }
   rerun = false;
   if (stopped) { if (cur) await returnCurrent(); render(); return; }
   if (cur) {
@@ -226,7 +226,7 @@ let fbTimer = 0, fbBusy = false;
 function maybeFallback() {
   clearTimeout(fbTimer);
   fbTimer = setTimeout(async () => {
-    if (fbBusy || cur || stopped || items.length || starting || busyCmd) return;
+    if (fbBusy || cur || stopped || items.length || starting) return;
     if ((fb.mode || 'off') === 'off' || !fb.active) return;
     const pl = playlists[fb.active]; const tracks = pl && pl.tracks ? Object.values(pl.tracks) : [];
     if (!tracks.length) return;
@@ -255,22 +255,6 @@ function position() {
 }
 function seekTo(sec) { try { if (cur && cur.item.src === 'sc') { if (scw) scw.seekTo(Math.max(0, sec) * 1000); } else if (ytReady && cur) ytPlayer.seekTo(Math.max(0, sec), true); } catch (e) { /* */ } }
 
-async function doPrev() {
-  busyCmd = true;
-  try {
-    const hist = await new Promise((res) => onValue(P('history'), (s) => res(s.val() || {}), { onlyOnce: true }));
-    const k = Object.keys(hist).sort((a, b) => hist[b].ts - hist[a].ts)[0];
-    if (!k || !hist[k].id) { seekTo(0); return; }                       // истории нет: просто сначала
-    const h = hist[k];
-    const base = items.length ? Math.min(...items.map((i) => i.ts)) : Date.now();
-    const was = cur; cur = null; stopPlayers();
-    await push(P('queue'), { id: h.id, title: h.title, channel: h.channel || '', from: h.from || '', source: 'back', ts: base - 2, status: 'approved', ...(h.src === 'sc' ? { src: 'sc', url: h.url || '', thumb: h.thumb || '' } : {}) });
-    await remove(P(`history/${k}`));
-    if (was) await update(P(`queue/${was.item.key}`), { ts: base - 1, status: 'approved' });   // текущий трек встанет следом
-    if (stopped) await update(P('control'), { stopped: false });
-  } catch (e) { showMsg('Не удалось вернуться назад: ' + e.message); }
-  finally { busyCmd = false; tick(); }
-}
 async function doSkipIdle() {               // «пропустить», пока ничего не играет
   const it = items[0]; if (!it) return;
   try {
@@ -280,8 +264,7 @@ async function doSkipIdle() {               // «пропустить», пок�
 }
 function runCmd(c) {
   if (c.a === 'skip') { if (cur) finish('skipped'); else doSkipIdle(); }
-  else if (c.a === 'prev') doPrev();
-  else if (c.a === 'restart') seekTo(0);
+  else if (c.a === 'prev' || c.a === 'restart') seekTo(0);
   else if (c.a === 'seek') seekTo(position().pos + (Number(c.d) || 0));
 }
 
