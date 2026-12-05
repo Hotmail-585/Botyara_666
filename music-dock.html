@@ -45,6 +45,7 @@
     <button id="bPrev" title="Сначала текущий трек">⏮</button>
     <button id="bPlay" class="acc" title="Играть">▶</button>
     <button id="bPause" title="Пауза / продолжить">⏸</button>
+    <button id="bStop" title="Остановить">⏹</button>
     <button id="bSkip" title="Пропустить">⏭</button>
   </div>
   <div class="btns" style="margin-top:6px">
@@ -152,6 +153,7 @@ $('bBanCurU').onclick = async () => { const it = curItem(); if (it && !String(it
 $('bPrev').onclick = () => cmd('restart');
 $('bSkip').onclick = () => cmd('skip');
 $('bPlay').onclick = () => update(P('control'), { stopped: false, paused: false });
+$('bPause').onclick = () => update(P('control'), control.stopped ? { stopped: false, paused: false } : { paused: !control.paused });
 $('bStop').onclick = () => update(P('control'), { stopped: true });
 $('bBack10').onclick = () => cmd('seek', -10);
 $('bFwd10').onclick = () => cmd('seek', 10);
