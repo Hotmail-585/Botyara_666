@@ -45,14 +45,13 @@
     <button id="bPrev" title="Назад (предыдущий трек)">⏮</button>
     <button id="bPlay" class="acc" title="Играть">▶</button>
     <button id="bPause" title="Пауза / продолжить">⏸</button>
-    <button id="bStop" title="Остановить (трек вернётся в очередь)">⏹</button>
     <button id="bSkip" title="Пропустить">⏭</button>
   </div>
   <div class="btns" style="margin-top:6px">
     <button id="bBack10">⏪ 10с</button><button id="bFwd10">10с ⏩</button><button id="bRestart">↺ сначала</button>
   </div>
   <div class="row"><span class="mute" title="Громкость на стриме (для зрителей)">📡 зрителям</span><input type="range" id="vol" min="0" max="100"><span class="mute" id="volN"></span></div>
-  <div class="row"><label class="mute" title="Док сам играет этот же трек только для вас. В OBS у источника поставьте «Мониторинг выключен»."><input type="checkbox" id="monOn"> 🎧 слушать здесь</label><input type="range" id="monVol" min="0" max="100"><span class="mute" id="monN"></span></div>
+  <div class="row"><label class="mute" title="Док отдельно воспроизводит текущий трек только для вас; эта громкость не меняет звук в OBS."><input type="checkbox" id="monOn"> 🎧 слушать здесь</label><input type="range" id="monVol" min="0" max="100"><span class="mute" id="monN"></span></div>
   <div class="mute" id="monSt"></div>
   <div class="row" id="curBans" style="display:none">
     <button class="sm" id="bBanCurT">🚫 забанить трек</button><button class="sm" id="bBanCurU">👤 забанить зрителя</button>
@@ -160,7 +159,6 @@ $('bPrev').onclick = () => cmd('prev');
 $('bSkip').onclick = () => cmd('skip');
 $('bPlay').onclick = () => update(P('control'), { stopped: false, paused: false });
 $('bStop').onclick = () => update(P('control'), { stopped: true });
-$('bPause').onclick = () => update(P('control'), control.stopped ? { stopped: false, paused: false } : { paused: !control.paused });
 $('bBack10').onclick = () => cmd('seek', -10);
 $('bFwd10').onclick = () => cmd('seek', 10);
 $('bRestart').onclick = () => cmd('restart');
@@ -174,32 +172,52 @@ setInterval(renderNow, 5000);
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch { /* */ } };
 let monOn = lsGet('music_mon_on', '0') === '1';
-let monVol = Math.max(0, Math.min(100, Number(lsGet('music_mon_vol', '50')) || 0));
-let myt = null, mytReady = false;
-let mon = { key: '', src: '', loaded: false, seq: 0 };    // что сейчас загружено у дока
+const savedMonVol = Number(lsGet('music_mon_vol', '50'));
+let monVol = Number.isFinite(savedMonVol) ? Math.max(0, Math.min(100, savedMonVol)) : 50;
+let myt = null, mytReady = false, ytApiLoading = false, ytApiFailed = false, scmon = null, scmonReady = false, scApiLoading = false, scApiFailed = false;
+let mon = { key: '', src: '', loaded: false, playing: null, seq: 0 };
 const monSay = (m, bad) => { $('monSt').className = 'mute' + (bad ? ' err' : ''); $('monSt').textContent = m ? t(m) : ''; };
+const monSetVolume = () => {
+  try { if (mytReady) myt.setVolume(monVol); } catch { /* Player may be changing tracks */ }
+  try { if (scmonReady) scmon.setVolume(monVol); } catch { /* Widget may be changing tracks */ }
+};
+$('monOn').checked = monOn;
+$('monVol').value = monVol;
+$('monN').textContent = monVol;
+$('monOn').onchange = (e) => {
+  monOn = e.target.checked;
+  lsSet('music_mon_on', monOn ? '1' : '0');
+  if (monOn) { ytApiFailed = false; scApiFailed = false; }
+  monSync();
+};
+$('monVol').oninput = (e) => {
+  monVol = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+  $('monN').textContent = monVol;
+  lsSet('music_mon_vol', String(monVol));
+  monSetVolume();
+};
 function monBox() {
   if (document.getElementById('monBox')) return;
   const b = document.createElement('div');
   b.id = 'monBox'; b.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;overflow:hidden';
-  b.innerHTML = '<div id="myt"></div><iframe id="msc" allow="autoplay" width="2" height="2"></iframe>';
+  b.innerHTML = '<div id="myt"></div><iframe id="msc" title="Личный мониторинг SoundCloud" allow="autoplay" width="2" height="2"></iframe>';
   document.body.appendChild(b);
 }
 function monLoadYt() {
   if (window.YT && window.YT.Player) return initYt();
-  if (!document.getElementById('ytApiScript')) {
-    const sc = document.createElement('script'); sc.id = 'ytApiScript'; sc.src = 'https://www.youtube.com/iframe_api';
-    sc.onerror = () => monSay('Не удалось загрузить плеер YouTube', true);
-    document.head.appendChild(sc);
-  }
+  if (ytApiLoading || ytApiFailed) return;
+  ytApiLoading = true;
+  const sc = document.createElement('script'); sc.id = 'ytApiScript'; sc.src = 'https://www.youtube.com/iframe_api';
+  sc.onerror = () => { ytApiLoading = false; ytApiFailed = true; monSay('Не удалось загрузить плеер YouTube', true); };
   const prev = window.onYouTubeIframeAPIReady;
-  window.onYouTubeIframeAPIReady = () => { if (prev) prev(); initYt(); };
+  window.onYouTubeIframeAPIReady = () => { ytApiLoading = false; if (prev) prev(); initYt(); };
+  document.head.appendChild(sc);
 }
 function initYt() {
   if (myt) return;
   myt = new YT.Player('myt', { height: '2', width: '2', playerVars: { autoplay: 1, controls: 0, playsinline: 1 },
     events: {
-      onReady: () => { mytReady = true; try { myt.setVolume(monVol); } catch { /* */ } monSync(true); },
+      onReady: () => { mytReady = true; try { myt.setVolume(monVol); } catch { /* */ } monSync(); },
       onError: () => monSay('YouTube не смог проиграть этот трек у вас в доке (в OBS он может играть)', true),
     } });
 }
@@ -212,56 +230,112 @@ function wanted() {
   const pos = (state.pos || 0) + (playing && state.at ? Math.max(0, (Date.now() - state.at) / 1000) : 0);
   return { it, playing, pos: state.dur ? Math.min(pos, state.dur) : pos };
 }
-function monStop() {
-  try { if (mytReady) myt.pauseVideo(); } catch { /* */ }
-  mon.key = ''; mon.loaded = false; mon.seq++;
+function monLoadSc() {
+  if (window.SC && window.SC.Widget) return monInitSc();
+  if (scApiLoading || scApiFailed) return;
+  scApiLoading = true;
+  const script = document.createElement('script');
+  script.src = 'https://w.soundcloud.com/player/api.js';
+  script.onload = () => { scApiLoading = false; monInitSc(); monSync(); };
+  script.onerror = () => { scApiLoading = false; scApiFailed = true; monSay('Не удалось загрузить плеер SoundCloud в доке', true); };
+  document.head.appendChild(script);
 }
-// SoundCloud у дока не играем: виджеты SoundCloud в доке и в источнике OBS делят одно хранилище браузера и могут
-// глушить друг друга. Поэтому SoundCloud-треки слышно только через OBS (мониторинг источника).
-function monSync(force) {
-  if (!monOn) return;
+function monInitSc() {
+  if (scmon || !window.SC || !window.SC.Widget) return;
   const w = wanted();
-  if (!w.it) { if (mon.key) monStop(); monSay(state.at && Date.now() - state.at < 40000 ? '' : 'Плеер в OBS не отвечает, звук здесь выключен'); return; }
-  const it = w.it;
-  if (it.src === 'sc') {
-    if (mon.key !== it.key) { monStop(); mon.key = it.key; mon.src = 'sc'; }
-    monSay('SoundCloud здесь не играет: слушайте его через мониторинг источника в OBS');
-    return;
-  }
-  monSay('');
-  if (it.key !== mon.key || force) {                      // новый трек: загружаем и сразу перематываем
-    mon = { key: it.key, src: 'yt', loaded: false, seq: mon.seq + 1, seekAt: Date.now() };
-    monLoadYt();
-    if (mytReady) {
-      myt.loadVideoById({ videoId: it.id, startSeconds: Math.floor(w.pos) }); myt.setVolume(monVol); mon.loaded = true;
-      if (!w.playing) setTimeout(() => { try { myt.pauseVideo(); } catch { /* */ } }, 600);
+  if (!w.it || w.it.src !== 'sc') return;
+  monBox();
+  const frame = $('msc');
+  frame.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(scUrlOf(w.it)) + '&auto_play=false&visual=false';
+  scmon = window.SC.Widget(frame);
+  const events = window.SC.Widget.Events;
+  scmon.bind(events.READY, () => { scmonReady = true; monSetVolume(); monSync(); });
+  if (events.ERROR) scmon.bind(events.ERROR, () => monSay('SoundCloud не смог проиграть этот трек у вас в доке', true));
+}
+function monApplySc() {
+  if (!scmonReady || mon.src !== 'sc' || !mon.key) return;
+  const seq = mon.seq;
+  const sync = () => {
+    if (seq !== mon.seq || !monOn || mon.src !== 'sc') return;
+    const w = wanted();
+    if (!w.it || w.it.key !== mon.key || w.it.src !== 'sc') return;
+    try {
+      scmon.setVolume(monVol);
+      if (mon.playing !== w.playing) {
+        if (w.playing) scmon.play(); else scmon.pause();
+        mon.playing = w.playing;
+      }
+      scmon.getPosition((ms) => {
+        if (seq !== mon.seq || !monOn) return;
+        const latest = wanted();
+        if (!latest.it || latest.it.key !== mon.key) return;
+        if (Math.abs((ms || 0) / 1000 - latest.pos) > 3) scmon.seekTo(Math.max(0, latest.pos) * 1000);
+      });
+    } catch (e) { monSay('SoundCloud не смог проиграть этот трек у вас в доке', true); }
+  };
+  sync();
+}
+function monSync() {
+  if (!monOn) { monStop(); monSay(''); return; }
+  const w = wanted();
+  if (!w.it) { monStop(); monSay(''); return; }
+  const src = w.it.src === 'sc' ? 'sc' : 'yt';
+  if (src === 'sc') {
+    try { if (mytReady) myt.pauseVideo(); } catch { /* */ }
+    monBox();
+    if (!window.SC || !window.SC.Widget) {
+      if (scApiFailed) return;
+      monSay('Загружаю плеер SoundCloud в доке');
+      monLoadSc();
+      return;
     }
+    if (!scmon) { monInitSc(); return; }
+    if (!scmonReady) return;
+    if (mon.key !== w.it.key || mon.src !== src || !mon.loaded) {
+      mon.key = w.it.key; mon.src = src; mon.loaded = true; mon.playing = null; mon.seq++;
+      const seq = mon.seq;
+      monSay('');
+      try {
+        scmon.load(scUrlOf(w.it), { auto_play: false, visual: false, callback: () => { if (seq === mon.seq) monApplySc(); } });
+      } catch (e) { monSay('SoundCloud не смог проиграть этот трек у вас в доке', true); }
+      return;
+    }
+    monApplySc();
     return;
   }
-  if (!mon.loaded || !mytReady) return;
-  if (state.dur && w.pos >= state.dur - 1.5) return;     // в самом конце не перематываем и не перезапускаем
+  if (mon.src === 'sc' && scmonReady) { try { scmon.pause(); } catch { /* */ } }
+  monBox();
+  monLoadYt();
+  if (!mytReady) return;
+  if (mon.key !== w.it.key || mon.src !== src || !mon.loaded) {
+    mon.key = w.it.key; mon.src = src; mon.loaded = true; mon.playing = w.playing; mon.seq++;
+    monSay('');
+    if (w.playing) myt.loadVideoById({ videoId: w.it.id, startSeconds: w.pos });
+    else myt.cueVideoById({ videoId: w.it.id, startSeconds: w.pos });
+    return;
+  }
   try {
-    const st = myt.getPlayerState();
-    if (!w.playing) { if (st === 1) myt.pauseVideo(); return; }
-    if (st === 2 || st === 5) myt.playVideo();
-    // Позицию подтягиваем только когда трек реально играет, не чаще раза в 8 секунд и при заметном расхождении:
-    // пока видео грузится, плеер отдаёт позицию 0, и частые перемотки не давали ему запуститься.
-    if (st === 1 && Date.now() - (mon.seekAt || 0) > 8000 && Math.abs(myt.getCurrentTime() - w.pos) > 4) { mon.seekAt = Date.now(); myt.seekTo(w.pos, true); }
-  } catch { /* */ }
+    monSetVolume();
+    const playerState = myt.getPlayerState();
+    if (w.playing && playerState !== 1 && playerState !== 3) myt.playVideo();
+    else if (!w.playing && (playerState === 1 || playerState === 3)) myt.pauseVideo();
+    mon.playing = w.playing;
+    if (playerState === 1 || playerState === 2) {
+      if (Math.abs(myt.getCurrentTime() - w.pos) > 3) myt.seekTo(w.pos, true);
+    }
+  } catch (e) { monSay('YouTube не смог проиграть этот трек у вас в доке (в OBS он может играть)', true); }
 }
-function applyMon() {
-  $('monOn').checked = monOn; $('monVol').value = monVol; $('monN').textContent = monVol;
-  $('monVol').disabled = !monOn;
-  if (monOn) { monBox(); monSync(true); } else { monStop(); monSay(''); }
+function monStop() {
+  if (mon.key || mon.loaded) {
+    try { if (mytReady) myt.pauseVideo(); } catch { /* */ }
+    try { if (scmonReady) scmon.pause(); } catch { /* */ }
+    mon.key = ''; mon.src = ''; mon.loaded = false; mon.playing = null; mon.seq++;
+  }
 }
-$('monOn').onchange = (e) => { monOn = e.target.checked; lsSet('music_mon_on', monOn ? '1' : '0'); applyMon(); };
-$('monVol').oninput = (e) => {
-  monVol = Number(e.target.value); $('monN').textContent = monVol; lsSet('music_mon_vol', String(monVol));
-  try { if (mytReady) myt.setVolume(monVol); } catch { /* */ }
-};
-setInterval(() => monSync(false), 1000);
-applyMon();
-
+function scUrlOf(item) {
+  return String(item.url || '').startsWith('https://') ? item.url : `https://api.soundcloud.com/tracks/${String(item.id).slice(2)}`;
+}
+setInterval(monSync, 1000);
 
 // ───── вкладки и список банов ─────
 let bans = { users: {}, tracks: {} }, titles = {};
