@@ -1,0 +1,34 @@
+:root {
+  color-scheme: dark;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #f3f3f5;
+  background: #111114;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 280px; background: #111114; }
+button, a { font: inherit; }
+.ext { max-width: 520px; margin: 0 auto; padding: 18px; }
+.ext-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.eyebrow { margin: 0 0 3px; color: #ff6570; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+h1 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+h2 { margin: 18px 0 4px; font-size: 16px; }
+#refreshBtn { width: 36px; height: 36px; border: 1px solid #37373d; border-radius: 10px; color: inherit; background: #1b1b20; cursor: pointer; font-size: 22px; }
+.tabs { display: flex; gap: 8px; margin: 18px 0 12px; border-bottom: 1px solid #35353b; }
+.tab { padding: 9px 12px; color: #a7a7b0; background: transparent; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
+.tab.active { color: #fff; border-bottom-color: #ff3948; }
+.status { min-height: 20px; margin: 0 0 10px; color: #b7b7c0; }
+.status.error { color: #ff7b83; }
+.sub { margin: 0; color: #a7a7b0; font-size: 12px; }
+.leaders { list-style: none; padding: 0; margin: 12px 0 0; }
+.leaders li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #29292f; }
+.place { width: 22px; color: #ff6570; font-weight: 800; text-align: center; }
+.viewer { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.duration { color: #c9c9d0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.empty { padding: 14px 0; color: #a7a7b0; }
+.count-card { display: grid; justify-items: center; gap: 2px; margin: 14px 0 8px; padding: 22px 14px; border: 1px solid #37373d; border-radius: 14px; background: #1a1a1f; }
+.count-card strong { color: #ff6570; font-size: 32px; font-variant-numeric: tabular-nums; }
+.count-card span { color: #c9c9d0; }
+.auth-link { display: inline-block; margin-top: 12px; padding: 9px 12px; color: white; border: 0; border-radius: 9px; background: #d82c39; text-decoration: none; font-weight: 700; cursor: pointer; }
+footer { margin-top: 18px; color: #85858e; font-size: 11px; }
+[hidden] { display: none !important; }

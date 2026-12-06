@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <title>Статистика канала</title>
+  <link rel="stylesheet" href="extension.css">
+  <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+  <script type="module" src="extension.js"></script>
+</head>
+<body>
+  <main class="ext">
+    <header class="ext-head">
+      <div>
+        <p class="eyebrow">СТАТИСТИКА КАНАЛА</p>
+        <h1 id="channelName">Загрузка канала…</h1>
+      </div>
+      <button id="refreshBtn" type="button" aria-label="Обновить">↻</button>
+    </header>
+    <nav class="tabs" aria-label="Страницы расширения">
+      <button class="tab active" type="button" data-page="chat" aria-selected="true">Топ чата</button>
+      <button class="tab" type="button" data-page="followers" aria-selected="false">Фолловеры</button>
+    </nav>
+    <p id="status" class="status" role="status" aria-live="polite">Подключаемся к Twitch…</p>
+    <section id="page-chat" class="page">
+      <h2>Больше всего времени в чате</h2>
+      <p class="sub">Время считается, пока канал в эфире и зритель активен в чате.</p>
+      <ol id="chatLeaders" class="leaders"></ol>
+    </section>
+    <section id="page-followers" class="page" hidden>
+      <h2>Фолловеры канала</h2>
+      <div class="count-card">
+        <strong id="followerCount">—</strong>
+        <span>всего фолловеров</span>
+      </div>
+      <p id="updatedAt" class="sub"></p>
+      <p id="followHelp" class="sub"></p>
+        <button id="connectBtn" class="auth-link" type="button" hidden>Подключить Twitch</button>
+        <a id="authLink" class="auth-link" hidden target="_blank" rel="noopener noreferrer">Продолжить подключение Twitch</a>
+    </section>
+    <footer>Время чата — приблизительная оценка, учёт начинается после установки обновления.</footer>
+  </main>
+</body>
+</html>
