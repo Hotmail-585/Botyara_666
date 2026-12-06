@@ -179,8 +179,12 @@ if (oauth.has('error')) {
 } else if (oauth.has('code') && oauth.has('state')) {
   finishAuthorization(oauth.get('code'), oauth.get('state'));
 } else if (window.Twitch && window.Twitch.ext) {
-  window.Twitch.ext.onContext((context) => {
-    const nextChannelId = String(context.channelId || '');
+  window.Twitch.ext.onContext(() => {
+    viewerRole = String(window.Twitch.ext.viewer && window.Twitch.ext.viewer.role || 'viewer').toLowerCase();
+    if (currentData) render(currentData);
+  });
+  window.Twitch.ext.onAuthorized((auth) => {
+    const nextChannelId = String(auth.channelId || '');
     if (!nextChannelId) return;
     if (contextTimeoutId !== null) {
       clearTimeout(contextTimeoutId);
@@ -195,13 +199,12 @@ if (oauth.has('error')) {
       loadingChannelId = '';
       loadGeneration++;
       load();
-    } else if (currentData) {
-      render(currentData);
-    } else {
+    } else if (!currentData) {
       load();
+    } else {
+      render(currentData);
     }
   });
-  window.Twitch.ext.onAuthorized(() => {});
   contextTimeoutId = setTimeout(() => {
     if (!channelId) setStatus('Twitch не передал данные канала. Закройте и снова откройте расширение.', true);
   }, TWITCH_CONTEXT_TIMEOUT_MS);
