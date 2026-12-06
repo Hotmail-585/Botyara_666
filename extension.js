@@ -3,10 +3,16 @@ import { initApi, apiBases } from './fb.js';
 
 initApi([config.apiUrl, ...(config.apiUrls || [])]);
 
+const API_TIMEOUT_MS = 5000;
+const TWITCH_CONTEXT_TIMEOUT_MS = 10000;
 const $ = (id) => document.getElementById(id);
 let channelId = '';
 let viewerRole = 'viewer';
 let currentData = null;
+let lastAttemptedChannelId = '';
+let loadingChannelId = '';
+let loadGeneration = 0;
+let contextTimeoutId = null;
 
 function setStatus(text, error = false) {
   $('status').textContent = text || '';
@@ -16,14 +22,18 @@ function setStatus(text, error = false) {
 async function request(path, init) {
   let lastError = 'network';
   for (const base of apiBases()) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
     try {
-      const response = await fetch(`${base}${path}`, { cache: 'no-store', ...init });
+      const response = await fetch(`${base}${path}`, { cache: 'no-store', ...init, signal: controller.signal });
       const body = await response.json().catch(() => ({}));
       if (response.ok) return body;
       lastError = body.error || `http_${response.status}`;
       if (response.status < 500 && response.status !== 429) return { error: lastError };
     } catch (e) {
       lastError = e?.name === 'AbortError' ? 'timeout' : 'network';
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
   return { error: lastError };
@@ -83,18 +93,33 @@ function render(data) {
   setStatus('');
 }
 
-async function load() {
+async function load(force = false) {
   if (!channelId) return;
+  const requestedChannelId = channelId;
+  if (!force && (lastAttemptedChannelId === requestedChannelId || loadingChannelId === requestedChannelId)) return;
+  lastAttemptedChannelId = requestedChannelId;
+  loadingChannelId = requestedChannelId;
+  const generation = ++loadGeneration;
   setStatus('Загружаем статистику…');
-  const data = await request(`/extension-data?channelId=${encodeURIComponent(channelId)}`);
-  if (data.error) {
-    setStatus(data.error === 'notfound' ? 'Канал не найден или бот не подключён.' : 'Не удалось загрузить статистику.', true);
-    $('channelName').textContent = 'Статистика канала';
-    $('authLink').hidden = true;
-    $('connectBtn').hidden = true;
-    return;
+  try {
+    const data = await request(`/extension-data?channelId=${encodeURIComponent(requestedChannelId)}`);
+    if (generation !== loadGeneration || requestedChannelId !== channelId) return;
+    if (data.error) {
+      const message = data.error === 'notfound'
+        ? 'Канал не найден или бот не подключён.'
+        : data.error === 'timeout'
+          ? 'Сервер долго не отвечает. Нажмите обновить, чтобы попробовать снова.'
+          : 'Не удалось загрузить статистику. Нажмите обновить, чтобы попробовать снова.';
+      setStatus(message, true);
+      $('channelName').textContent = 'Статистика канала';
+      $('authLink').hidden = true;
+      $('connectBtn').hidden = true;
+      return;
+    }
+    render(data);
+  } finally {
+    if (generation === loadGeneration) loadingChannelId = '';
   }
-  render(data);
 }
 
 async function prepareAuthorization() {
@@ -144,7 +169,7 @@ document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click',
   });
   document.querySelectorAll('.page').forEach((page) => { page.hidden = page.id !== `page-${tab.dataset.page}`; });
 }));
-$('refreshBtn').addEventListener('click', load);
+$('refreshBtn').addEventListener('click', () => load(true));
 $('connectBtn').addEventListener('click', prepareAuthorization);
 
 const oauth = new URLSearchParams(location.search);
@@ -155,11 +180,31 @@ if (oauth.has('error')) {
   finishAuthorization(oauth.get('code'), oauth.get('state'));
 } else if (window.Twitch && window.Twitch.ext) {
   window.Twitch.ext.onContext((context) => {
-    channelId = String(context.channelId || '');
+    const nextChannelId = String(context.channelId || '');
+    if (!nextChannelId) return;
+    if (contextTimeoutId !== null) {
+      clearTimeout(contextTimeoutId);
+      contextTimeoutId = null;
+    }
+    const channelChanged = nextChannelId !== channelId;
+    channelId = nextChannelId;
     viewerRole = String(window.Twitch.ext.viewer && window.Twitch.ext.viewer.role || 'viewer').toLowerCase();
-    load();
+    if (channelChanged) {
+      currentData = null;
+      lastAttemptedChannelId = '';
+      loadingChannelId = '';
+      loadGeneration++;
+      load();
+    } else if (currentData) {
+      render(currentData);
+    } else {
+      load();
+    }
   });
   window.Twitch.ext.onAuthorized(() => {});
+  contextTimeoutId = setTimeout(() => {
+    if (!channelId) setStatus('Twitch не передал данные канала. Закройте и снова откройте расширение.', true);
+  }, TWITCH_CONTEXT_TIMEOUT_MS);
 } else {
   setStatus('Откройте это расширение на странице Twitch-канала.', true);
 }
