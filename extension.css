@@ -26,9 +26,14 @@ h2 { margin: 18px 0 4px; font-size: 16px; }
 .viewer { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
 .duration { color: #c9c9d0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .empty { padding: 14px 0; color: #a7a7b0; }
-.count-card { display: grid; justify-items: center; gap: 2px; margin: 14px 0 8px; padding: 22px 14px; border: 1px solid #37373d; border-radius: 14px; background: #1a1a1f; }
-.count-card strong { color: #ff6570; font-size: 32px; font-variant-numeric: tabular-nums; }
-.count-card span { color: #c9c9d0; }
+.followers { list-style: none; padding: 0; margin: 12px 0 0; }
+.followers li { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid #29292f; }
+.follower-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.follower-date { color: #85858e; font-size: 11px; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.pagination button { padding: 7px 10px; color: inherit; border: 1px solid #37373d; border-radius: 8px; background: #1b1b20; cursor: pointer; }
+.pagination button:disabled { opacity: .5; cursor: default; }
+.pagination span { color: #a7a7b0; font-size: 12px; }
 .auth-link { display: inline-block; margin-top: 12px; padding: 9px 12px; color: white; border: 0; border-radius: 9px; background: #d82c39; text-decoration: none; font-weight: 700; cursor: pointer; }
 footer { margin-top: 18px; color: #85858e; font-size: 11px; }
 [hidden] { display: none !important; }

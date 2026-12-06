@@ -13,6 +13,9 @@ let lastAttemptedChannelId = '';
 let loadingChannelId = '';
 let loadGeneration = 0;
 let contextTimeoutId = null;
+let followerCursors = [''];
+let followerPageIndex = 0;
+let followerLoadGeneration = 0;
 
 function setStatus(text, error = false) {
   $('status').textContent = text || '';
@@ -54,6 +57,96 @@ function formatTime(seconds) {
   return parts.slice(0, 2).join(' ');
 }
 
+function renderFollowers(rows) {
+  const list = $('followerList');
+  list.replaceChildren(...rows.map((row) => {
+    const item = document.createElement('li');
+    const main = document.createElement('div');
+    main.className = 'follower-main';
+    const user = document.createElement('span');
+    user.className = 'viewer';
+    user.textContent = String(row.user_name || row.user_login || 'Неизвестный пользователь');
+    user.setAttribute('translate', 'no');
+    const duration = document.createElement('span');
+    duration.className = 'duration';
+    const followedAt = new Date(row.followed_at);
+    duration.textContent = Number.isNaN(followedAt.getTime())
+      ? 'Стаж неизвестен'
+      : `Стаж: ${formatTime((Date.now() - followedAt.getTime()) / 1000)}`;
+    const date = document.createElement('small');
+    date.className = 'follower-date';
+    date.textContent = Number.isNaN(followedAt.getTime())
+      ? 'Дата подписки недоступна'
+      : `Подписан: ${followedAt.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' })}`;
+    main.append(user, duration);
+    item.append(main, date);
+    return item;
+  }));
+}
+
+function setFollowersMessage(message, error = false) {
+  $('followersStatus').textContent = message;
+  $('followersStatus').classList.toggle('error', error);
+}
+
+async function loadFollowersPage(pageIndex = 0, reset = false) {
+  if (!currentData || !channelId) return;
+  if (reset) {
+    followerCursors = [''];
+    pageIndex = 0;
+  }
+  if (pageIndex < 0 || pageIndex >= followerCursors.length) return;
+  followerPageIndex = pageIndex;
+  const generation = ++followerLoadGeneration;
+  const cursor = followerCursors[pageIndex];
+  const params = new URLSearchParams({ channelId, first: '50' });
+  if (cursor) params.set('after', cursor);
+  $('previousFollowers').disabled = true;
+  $('nextFollowers').disabled = true;
+  $('followerPage').textContent = `Страница ${pageIndex + 1}`;
+  setFollowersMessage('Загружаем список фолловеров…');
+  $('followHelp').textContent = '';
+  $('connectBtn').hidden = true;
+  $('authLink').hidden = true;
+  try {
+    const result = await request(`/followers/list?${params}`);
+    if (generation !== followerLoadGeneration) return;
+    if (result.error) {
+      const needsConnect = ['notconnected', 'revoked', 'scope'].includes(result.error);
+      $('followHelp').textContent = needsConnect
+        ? result.error === 'scope'
+          ? 'Владелец канала должен повторно подключить Twitch и выдать разрешение на чтение фолловеров.'
+          : 'Владелец канала должен подключить Twitch, чтобы зрители могли видеть список фолловеров.'
+        : result.error === 'noconfig'
+          ? 'Список фолловеров пока не настроен на сервере.'
+          : 'Не удалось загрузить список фолловеров. Попробуйте обновить позже.';
+      $('connectBtn').hidden = !(needsConnect && viewerRole === 'broadcaster');
+      setFollowersMessage('', Boolean(!needsConnect && result.error !== 'noconfig'));
+      $('followerList').replaceChildren();
+      $('previousFollowers').disabled = pageIndex === 0;
+      return;
+    }
+    const rows = Array.isArray(result.data) ? result.data : [];
+    renderFollowers(rows);
+    const nextCursor = String(result.pagination?.cursor || '');
+    if (nextCursor) followerCursors[pageIndex + 1] = nextCursor;
+    else followerCursors.length = pageIndex + 1;
+    $('previousFollowers').disabled = pageIndex === 0;
+    $('nextFollowers').disabled = !nextCursor;
+    setFollowersMessage(rows.length ? '' : 'Пока нет фолловеров.');
+  } catch {
+    if (generation === followerLoadGeneration) {
+      $('followerList').replaceChildren();
+      setFollowersMessage('Не удалось загрузить список фолловеров. Проверьте подключение и попробуйте ещё раз.', true);
+    }
+  } finally {
+    if (generation === followerLoadGeneration) {
+      $('previousFollowers').disabled = pageIndex === 0;
+      $('nextFollowers').disabled = !followerCursors[pageIndex + 1];
+    }
+  }
+}
+
 function render(data) {
   currentData = data;
   $('channelName').textContent = `#${data.chan}`;
@@ -75,21 +168,7 @@ function render(data) {
     return li;
   }) : [Object.assign(document.createElement('li'), { className: 'empty', textContent: 'Пока нет данных. Время начнёт накапливаться, когда бот будет видеть активность в чате во время эфира.' })]));
 
-  const followers = data.followers || {};
-  $('followerCount').textContent = Number.isSafeInteger(followers.count) ? followers.count.toLocaleString('ru-RU') : '—';
-  $('updatedAt').textContent = followers.updatedAt
-    ? `Обновлено: ${new Date(followers.updatedAt).toLocaleString('ru-RU')}`
-    : '';
-  const needsConnect = followers.error === 'notconnected' || followers.error === 'revoked';
-  $('followHelp').textContent = followers.count !== undefined
-    ? ''
-    : needsConnect
-      ? 'Владелец канала должен один раз подключить Twitch для чтения общего числа фолловеров.'
-      : followers.error === 'noconfig'
-        ? 'Счётчик пока не настроен владельцем бота.'
-        : 'Не удалось получить число фолловеров. Попробуйте обновить позже.';
-  $('connectBtn').hidden = !(needsConnect && viewerRole === 'broadcaster');
-  $('authLink').hidden = true;
+  loadFollowersPage(0, true);
   setStatus('');
 }
 
@@ -150,7 +229,7 @@ async function finishAuthorization(code, state) {
   history.replaceState(null, '', location.pathname);
   if (!result.chan) {
     const text = result.error === 'wrong_channel'
-      ? 'Войдите именно аккаунтом владельца канала, для которого подключаете счётчик.'
+      ? 'Войдите именно аккаунтом владельца канала, для которого подключаете список фолловеров.'
       : result.error === 'missing_scope'
         ? 'Не выдано разрешение на чтение фолловеров. Попробуйте подключить ещё раз.'
         : 'Не удалось подключить Twitch. Попробуйте начать заново на странице расширения.';
@@ -158,7 +237,9 @@ async function finishAuthorization(code, state) {
     return;
   }
   $('channelName').textContent = `#${result.chan}`;
-  setStatus('Twitch подключён. Вернитесь на страницу канала, чтобы увидеть число фолловеров.');
+  setStatus('Twitch подключён. Обновите список фолловеров на панели.');
+  if (currentData && currentData.chan === result.chan) loadFollowersPage(0, true);
+  else if (channelId) load(true);
 }
 
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => {
@@ -171,6 +252,8 @@ document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click',
 }));
 $('refreshBtn').addEventListener('click', () => load(true));
 $('connectBtn').addEventListener('click', prepareAuthorization);
+$('previousFollowers').addEventListener('click', () => loadFollowersPage(followerPageIndex - 1));
+$('nextFollowers').addEventListener('click', () => loadFollowersPage(followerPageIndex + 1));
 
 const oauth = new URLSearchParams(location.search);
 if (oauth.has('error')) {
@@ -195,6 +278,7 @@ if (oauth.has('error')) {
     viewerRole = String(window.Twitch.ext.viewer && window.Twitch.ext.viewer.role || 'viewer').toLowerCase();
     if (channelChanged) {
       currentData = null;
+      followerLoadGeneration++;
       lastAttemptedChannelId = '';
       loadingChannelId = '';
       loadGeneration++;

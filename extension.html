@@ -8,7 +8,7 @@
   <title>Статистика канала</title>
   <link rel="stylesheet" href="extension.css">
   <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
-  <script type="module" src="extension.js?v=47278a4"></script>
+  <script type="module" src="extension.js?v=followers-list-20261206"></script>
 </head>
 <body>
   <main class="ext">
@@ -31,14 +31,16 @@
     </section>
     <section id="page-followers" class="page" hidden>
       <h2>Фолловеры канала</h2>
-      <div class="count-card">
-        <strong id="followerCount">—</strong>
-        <span>всего фолловеров</span>
-      </div>
-      <p id="updatedAt" class="sub"></p>
       <p id="followHelp" class="sub"></p>
-        <button id="connectBtn" class="auth-link" type="button" hidden>Подключить Twitch</button>
-        <a id="authLink" class="auth-link" hidden target="_blank" rel="noopener noreferrer">Продолжить подключение Twitch</a>
+      <button id="connectBtn" class="auth-link" type="button" hidden>Подключить Twitch</button>
+      <a id="authLink" class="auth-link" hidden target="_blank" rel="noopener noreferrer">Продолжить подключение Twitch</a>
+      <ol id="followerList" class="followers" aria-label="Последние фолловеры"></ol>
+      <p id="followersStatus" class="sub" role="status" aria-live="polite"></p>
+      <nav class="pagination" aria-label="Страницы списка фолловеров">
+        <button id="previousFollowers" type="button" disabled>Назад</button>
+        <span id="followerPage">Страница 1</span>
+        <button id="nextFollowers" type="button" disabled>Вперёд</button>
+      </nav>
     </section>
     <footer>Время чата — приблизительная оценка, учёт начинается после установки обновления.</footer>
   </main>
