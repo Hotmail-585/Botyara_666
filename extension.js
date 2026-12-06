@@ -63,9 +63,16 @@ function renderFollowers(rows) {
     const item = document.createElement('li');
     const main = document.createElement('div');
     main.className = 'follower-main';
+    const identity = document.createElement('div');
+    identity.className = 'follower-identity';
+    const displayName = String(row.user_name || row.user_login || '');
+    const avatar = document.createElement('span');
+    avatar.className = 'follower-avatar';
+    avatar.textContent = displayName.slice(0, 1).toUpperCase() || '?';
+    avatar.setAttribute('aria-hidden', 'true');
     const user = document.createElement('span');
     user.className = 'viewer';
-    user.textContent = String(row.user_name || row.user_login || 'Неизвестный пользователь');
+    user.textContent = displayName || 'Неизвестный пользователь';
     user.setAttribute('translate', 'no');
     const duration = document.createElement('span');
     duration.className = 'duration';
@@ -78,7 +85,8 @@ function renderFollowers(rows) {
     date.textContent = Number.isNaN(followedAt.getTime())
       ? 'Дата подписки недоступна'
       : `Подписан: ${followedAt.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' })}`;
-    main.append(user, duration);
+    identity.append(avatar, user);
+    main.append(identity, duration);
     item.append(main, date);
     return item;
   }));

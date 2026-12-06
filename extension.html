@@ -6,31 +6,62 @@
   <meta name="color-scheme" content="dark light">
   <meta name="referrer" content="no-referrer">
   <title>Статистика канала</title>
-  <link rel="stylesheet" href="extension.css">
+  <link rel="stylesheet" href="extension.css?v=panel-ui-20261206">
   <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
-  <script type="module" src="extension.js?v=followers-list-20261206"></script>
+  <script type="module" src="extension.js?v=followers-ui-20261206"></script>
 </head>
 <body>
   <main class="ext">
     <header class="ext-head">
-      <div>
-        <p class="eyebrow">СТАТИСТИКА КАНАЛА</p>
-        <h1 id="channelName">Загрузка канала…</h1>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="m12 2 2.4 6.1L21 10.5l-6.6 2.4L12 19l-2.4-6.1L3 10.5l6.6-2.4L12 2Z" />
+            <path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z" />
+          </svg>
+        </span>
+        <div class="heading-copy">
+          <p class="eyebrow">СТАТИСТИКА КАНАЛА</p>
+          <h1 id="channelName">Загрузка канала…</h1>
+        </div>
       </div>
-      <button id="refreshBtn" type="button" aria-label="Обновить">↻</button>
+      <button id="refreshBtn" type="button" aria-label="Обновить">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M20 7v5h-5M4 17v-5h5" />
+          <path d="M6.1 9a6.5 6.5 0 0 1 11-2L20 12M4 12l2.9 5a6.5 6.5 0 0 0 11-2" />
+        </svg>
+      </button>
     </header>
     <nav class="tabs" aria-label="Страницы расширения">
-      <button class="tab active" type="button" data-page="chat" aria-selected="true">Топ чата</button>
-      <button class="tab" type="button" data-page="followers" aria-selected="false">Фолловеры</button>
+      <button class="tab active" type="button" data-page="chat" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-5 4v-4.1A2.5 2.5 0 0 1 4 13.5v-8Z" /><path d="M8 8h8M8 12h5" /></svg>
+        <span>Топ чата</span>
+      </button>
+      <button class="tab" type="button" data-page="followers" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM16 4.2a4 4 0 0 1 0 7.6M17 15h.5a3.5 3.5 0 0 1 3.5 3.5V20" /></svg>
+        <span>Фолловеры</span>
+      </button>
     </nav>
     <p id="status" class="status" role="status" aria-live="polite">Запускаем панель…</p>
     <section id="page-chat" class="page">
-      <h2>Больше всего времени в чате</h2>
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">АКТИВНОСТЬ СООБЩЕСТВА</p>
+          <h2>Больше всего времени в чате</h2>
+        </div>
+        <span class="section-mark" aria-hidden="true">✦</span>
+      </div>
       <p class="sub">Время считается, пока канал в эфире и зритель активен в чате.</p>
       <ol id="chatLeaders" class="leaders"></ol>
     </section>
     <section id="page-followers" class="page" hidden>
-      <h2>Фолловеры канала</h2>
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">СООБЩЕСТВО</p>
+          <h2>Последние фолловеры</h2>
+        </div>
+        <span class="latest-tag">НОВЫЕ</span>
+      </div>
       <p id="followHelp" class="sub"></p>
       <button id="connectBtn" class="auth-link" type="button" hidden>Подключить Twitch</button>
       <a id="authLink" class="auth-link" hidden target="_blank" rel="noopener noreferrer">Продолжить подключение Twitch</a>
@@ -42,7 +73,7 @@
         <button id="nextFollowers" type="button" disabled>Вперёд</button>
       </nav>
     </section>
-    <footer>Время чата — приблизительная оценка, учёт начинается после установки обновления.</footer>
+    <footer><span class="footer-dot" aria-hidden="true"></span>Время чата — приблизительная оценка, учёт начинается после установки обновления.</footer>
   </main>
 </body>
 </html>
