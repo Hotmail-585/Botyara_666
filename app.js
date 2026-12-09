@@ -2760,6 +2760,7 @@ function bindUi() {
 async function main() {
   bindUi();
   showView('loading');
+  window.__botReady = true;
 
   const problem = configProblem();
   if (problem) { showFatal(problem); return; }
