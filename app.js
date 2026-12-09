@@ -8,7 +8,7 @@ import { getLang, setLang, locale } from './i18n.js';
 import { config } from './config.js';
 import { CHANGELOG } from './changelog.js';
 import { initMusic, consumeMusicReturn } from './music-ui.js';
-import { QUICK, answer as assistAnswer } from './assistant.js';
+import { QUICK, answer as assistAnswer } from './assistant.js?v=settings-load-fix-20261209';
 import {
   LIMITS, TOKEN_PATTERN,
   validateValorantName, validateTag, validateRegion, validateCommandName,
@@ -20,9 +20,13 @@ import {
   FILTER_KINDS, FILTER_NAMES, FILTER_PARAMS, validateFilterSettings,
   parseTwitchHash, buildTwitchAuthUrl, makeState, parseTwitchQuery, buildTwitchCodeUrl, PRED_CODE_PATTERN, topChatters, activitySeries,
   validateAdminLimit, formatAgo, formatDuration, alertsOf, botOnline, buildAdminRows,
-} from './validation.js';
+} from './validation.js?v=settings-load-fix-20261209';
 
 const $ = (id) => document.getElementById(id);
+function bindIfPresent(id, event, handler) {
+  const node = $(id);
+  if (node) node.addEventListener(event, handler);
+}
 const VIEWS = ['loading', 'error', 'login', 'linking', 'linkfail', 'nochannel', 'dashboard', 'admin'];
 const STATE_KEY = 'twitch_oauth_state';
 const PRED_STATE_KEY = 'twitch_pred_state';
@@ -459,7 +463,7 @@ function switchChannel(nick) {
   resetShopForm();
   setError('accError', '');
   setError('vError', '');
-  setError('filtersError', '');
+  if ($('filtersError')) setError('filtersError', '');
   subscribeChannel();
   subscribeMods();
   route();
@@ -999,7 +1003,7 @@ function initExtras() {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('assistForm').requestSubmit(); }
   });
   $('assistInput').addEventListener('input', growInput);
-  $('assistSwitch').addEventListener('click', () => setAssistMode(assistMode === 'support' ? 'help' : 'support'));
+  bindIfPresent('assistSwitch', 'click', () => setAssistMode(assistMode === 'support' ? 'help' : 'support'));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('assist').hidden && !$('newsDlg').open) closeAssistant(); });
 }
 
@@ -1771,15 +1775,16 @@ function renderDashboard() {
 // ---------- Меню кабинета ----------
 
 function showPanel(name) {
-  if (!PANELS.includes(name) || (name === 'mods' && !canManage())) name = 'overview';
+  const panels = [...document.querySelectorAll('.panel')];
+  if (!PANELS.includes(name) || (name === 'mods' && !canManage()) || !panels.some((panel) => panel.dataset.panel === name)) name = 'overview';
   S.panel = name;
-  for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.panel !== name;
+  for (const p of panels) p.hidden = p.dataset.panel !== name;
   for (const b of document.querySelectorAll('.navbtn')) {
     if (b.dataset.nav === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
-  $('sideNav').querySelector('[data-nav="mods"]').hidden = !canManage();
-  $('sideNav').querySelector('[data-nav="music"]').hidden = false;
-  $('navGroupManage').hidden = !canManage();
+  $('sideNav')?.querySelector('[data-nav="mods"]')?.toggleAttribute('hidden', !canManage());
+  $('sideNav')?.querySelector('[data-nav="music"]')?.removeAttribute('hidden');
+  if ($('navGroupManage')) $('navGroupManage').hidden = !canManage();
   if (name === 'points' || name === 'overview') { ensurePointsSub(); renderLeaders(); }
   if (name === 'pred') { ensurePredSub(); renderPred(); }
   if (name === 'stats') { ensureStatsSub(); renderChatStats(); }
@@ -1809,12 +1814,16 @@ function renderSummary(ch) {
   row('Valorant', ch.name && ch.tag ? `${acc.name}#${acc.tag}${allAccounts(ch).length > 1 ? ` · №${act} из ${allAccounts(ch).length}` : ''}` : 'не указан', 'valorant', ch.name && ch.tag ? true : null);
   row('Команды', String(ch.commands.length), 'commands');
   row('Авто-сообщения', ch.timers.length ? `${ch.timers.length} · ${ch.timerOff ? 'выкл' : 'вкл'}` : 'нет', 'timers', ch.timers.length ? !ch.timerOff : null);
-  const activeFilters = FILTER_KINDS.filter((k) => ch.filters[k].on).length;
-  row('Фильтры чата', ch.filters.on ? `вкл · ${activeFilters} из ${FILTER_KINDS.length}` : 'выкл', 'filters', ch.filters.on);
+  if (document.querySelector('.panel[data-panel="filters"]')) {
+    const activeFilters = FILTER_KINDS.filter((k) => ch.filters[k].on).length;
+    row('Фильтры чата', ch.filters.on ? `вкл · ${activeFilters} из ${FILTER_KINDS.length}` : 'выкл', 'filters', ch.filters.on);
+  }
   row('Мини-игры', ch.games ? `вкл${ch.roulette ? ' · рулетка' : ''}` : 'выкл', 'games', ch.games);
-  row('Очки', ch.points.on ? 'вкл' : 'выкл', 'points', ch.points.on);
+  if (document.querySelector('.panel[data-panel="points"]')) row('Очки', ch.points.on ? 'вкл' : 'выкл', 'points', ch.points.on);
   row('Предсказания', S.predLink === undefined ? '…' : S.predLink ? 'подключены' : 'не подключены', 'pred', S.predLink === undefined ? null : S.predLink);
-  row('Магазин', S.purchases.length ? `наград: ${ch.shop.length} · заказов: ${S.purchases.length}` : `наград: ${ch.shop.length}`, 'shop');
+  if (document.querySelector('.panel[data-panel="shop"]')) {
+    row('Магазин', S.purchases.length ? `наград: ${ch.shop.length} · заказов: ${S.purchases.length}` : `наград: ${ch.shop.length}`, 'shop');
+  }
 }
 
 // ---------- Фильтры чата ----------
@@ -1836,6 +1845,7 @@ function fid(kind, key) { return `flt-${kind}-${key}`; }
 // Форма фильтров строится один раз: пять одинаковых блоков.
 function buildFilterForm() {
   const box = $('filterBlocks');
+  if (!box) return;
   box.replaceChildren();
   for (const kind of FILTER_KINDS) {
     const rows = [];
@@ -1879,6 +1889,7 @@ function buildFilterForm() {
 }
 
 function renderFilters(ch) {
+  if (!$('filtersToggle')) return;
   const f = ch.filters;
   $('filtersToggle').checked = f.on;
   $('filtersLabel').textContent = f.on ? 'Включены' : 'Выключены';
@@ -1930,6 +1941,7 @@ async function onFiltersSubmit(ev) {
 // ---------- Очки ----------
 
 function renderPoints(ch) {
+  if (!$('pointsToggle')) return;
   $('pointsToggle').checked = ch.points.on;
   $('pointsLabel').textContent = ch.points.on ? 'Включены' : 'Выключены';
   if (!S.dirtyPoints) {
@@ -1941,7 +1953,7 @@ function renderPoints(ch) {
 }
 
 function renderLeaders() {
-  if (!S) return;
+  if (!S || !$('topList')) return;
   const list = $('topList');
   list.replaceChildren();
   if (S.pointsData === undefined) { $('topEmpty').textContent = 'Загрузка…'; $('topEmpty').hidden = false; $('pointsTotal').textContent = ''; $('ovTop').replaceChildren(); $('ovTopEmpty').textContent = 'Загрузка…'; $('ovTopEmpty').hidden = false; $('ovTopMore').hidden = true; return; }
@@ -2012,6 +2024,7 @@ async function onRouletteChange() {
 
 function renderShop(ch) {
   const list = $('shopList');
+  if (!list) return;
   list.replaceChildren();
   ch.shop.forEach((it, index) => {
     list.append(el('li', { class: 'item' + (S.editingShop?.index === index ? ' editing' : '') }, [
@@ -2033,7 +2046,7 @@ function renderShop(ch) {
 }
 
 function resetShopForm() {
-  if (!S) return;
+  if (!S || !$('shopName')) return;
   S.editingShop = null;
   $('shopName').value = '';
   $('shopCost').value = '';
@@ -2091,7 +2104,7 @@ async function deleteShopItem(index, old) {
 // ---------- Заказы ----------
 
 function renderOrders() {
-  if (!S) return;
+  if (!S || !$('orderList')) return;
   const list = $('orderList');
   list.replaceChildren();
   const now = Date.now();
@@ -2673,9 +2686,9 @@ function fillBotName() {
 
 function bindUi() {
   initExtras();
-  $('ovTopMore').addEventListener('click', () => onNavClick('points'));
-  $('statMode24').addEventListener('click', () => onStatMode('24h'));
-  $('statMode14').addEventListener('click', () => onStatMode('14d'));
+  bindIfPresent('ovTopMore', 'click', () => onNavClick('points'));
+  bindIfPresent('statMode24', 'click', () => onStatMode('24h'));
+  bindIfPresent('statMode14', 'click', () => onStatMode('14d'));
   buildFilterForm();
 
   $('loginBtn').addEventListener('click', startLogin);
@@ -2707,20 +2720,20 @@ function bindUi() {
   $('modForm').addEventListener('submit', onModAdd);
   $('chanSelect').addEventListener('change', () => switchChannel($('chanSelect').value));
   for (const b of document.querySelectorAll('.navbtn')) b.addEventListener('click', () => onNavClick(b.dataset.nav));
-  $('pointsToggle').addEventListener('change', onPointsToggle);
-  $('pointsForm').addEventListener('submit', onPointsSubmit);
-  for (const id of ['ptsPerChat', 'ptsEveryMin', 'ptsDaily', 'ptsMaxBet']) $(id).addEventListener('input', () => { if (S) S.dirtyPoints = true; });
-  $('pointsReset').addEventListener('click', onPointsReset);
+  bindIfPresent('pointsToggle', 'change', onPointsToggle);
+  bindIfPresent('pointsForm', 'submit', onPointsSubmit);
+  for (const id of ['ptsPerChat', 'ptsEveryMin', 'ptsDaily', 'ptsMaxBet']) bindIfPresent(id, 'input', () => { if (S) S.dirtyPoints = true; });
+  bindIfPresent('pointsReset', 'click', onPointsReset);
   $('predConnect').addEventListener('click', startPredConnect);
   $('predDisconnect').addEventListener('click', onPredDisconnect);
   $('rouletteToggle').addEventListener('change', onRouletteChange);
-  $('shopForm').addEventListener('submit', onShopSubmit);
-  $('shopCancel').addEventListener('click', resetShopForm);
+  bindIfPresent('shopForm', 'submit', onShopSubmit);
+  bindIfPresent('shopCancel', 'click', resetShopForm);
 
   // фильтры чата
-  $('filtersToggle').addEventListener('change', onFiltersToggle);
-  $('filtersForm').addEventListener('submit', onFiltersSubmit);
-  for (const evName of ['input', 'change']) $('filterBlocks').addEventListener(evName, () => { if (S) S.dirtyFilters = true; });
+  bindIfPresent('filtersToggle', 'change', onFiltersToggle);
+  bindIfPresent('filtersForm', 'submit', onFiltersSubmit);
+  for (const evName of ['input', 'change']) bindIfPresent('filterBlocks', evName, () => { if (S) S.dirtyFilters = true; });
 
   $('timerToggle').addEventListener('change', onTimerToggle);
   $('intervalForm').addEventListener('submit', onIntervalSubmit);

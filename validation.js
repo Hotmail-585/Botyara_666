@@ -212,6 +212,211 @@ export function timersRemove(index, oldText) {
   };
 }
 
+// ---------- Фильтры чата ----------
+
+export const FILTER_KINDS = ['links', 'caps', 'repeat', 'emotes', 'words'];
+export const FILTER_NAMES = {
+  links: 'Ссылки',
+  caps: 'Капс',
+  repeat: 'Повторы',
+  emotes: 'Спам эмоутами',
+  words: 'Запрещённые слова',
+};
+export const FILTER_SEC = { min: 1, max: 86400, def: 10 };
+export const FILTER_PARAMS = {
+  caps: {
+    minLen: { min: 5, max: 200, def: 15, label: 'Минимум букв в сообщении' },
+    percent: { min: 50, max: 100, def: 70, label: 'Доля заглавных букв, %' },
+  },
+  repeat: { times: { min: 2, max: 10, def: 3, label: 'Одинаковых сообщений подряд' } },
+  emotes: { max: { min: 3, max: 50, def: 10, label: 'Максимум эмоутов в сообщении' } },
+};
+export const FILTER_TEXT_MAX = { allow: 300, list: 1500 };
+
+const intIn = (v, spec) => (Number.isInteger(v) && v >= spec.min && v <= spec.max ? v : spec.def);
+
+export function filtersSettings(raw) {
+  const f = raw && typeof raw === 'object' ? raw : {};
+  const out = { on: f.on === true };
+  for (const kind of FILTER_KINDS) {
+    const x = f[kind] && typeof f[kind] === 'object' ? f[kind] : {};
+    const value = { on: x.on === true, action: x.action === 'timeout' ? 'timeout' : 'delete', sec: intIn(x.sec, FILTER_SEC) };
+    for (const [k, spec] of Object.entries(FILTER_PARAMS[kind] || {})) value[k] = intIn(x[k], spec);
+    if (kind === 'links') value.allow = typeof x.allow === 'string' ? x.allow : '';
+    if (kind === 'words') value.list = typeof x.list === 'string' ? x.list : '';
+    out[kind] = value;
+  }
+  return out;
+}
+
+export function parseDomainList(input) {
+  const parts = String(input ?? '')
+    .split(/[\s,;]+/)
+    .map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[\/?#].*$/, ''))
+    .filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    if (p.length > 60 || !/^[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+$/u.test(p)) return fail(`Сайт «${p}»: укажите домен, например twitch.tv.`);
+    if (!out.includes(p)) out.push(p);
+  }
+  if (out.length > 20) return fail('Не больше 20 разрешённых сайтов.');
+  const joined = out.join(',');
+  if (joined.length > FILTER_TEXT_MAX.allow) return fail(`Список сайтов слишком длинный (максимум ${FILTER_TEXT_MAX.allow} символов).`);
+  return ok(joined);
+}
+
+export function parseWordList(input) {
+  const parts = String(input ?? '')
+    .split(/[,;\n]+/)
+    .map((s) => s.replace(/\s+/g, ' ').trim().toLowerCase())
+    .filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    if (p.length < 2 || p.length > 40) return fail(`Слово «${p}»: от 2 до 40 символов.`);
+    if (!out.includes(p)) out.push(p);
+  }
+  if (out.length > 50) return fail('Не больше 50 слов и фраз.');
+  const joined = out.join(',');
+  if (joined.length > FILTER_TEXT_MAX.list) return fail(`Список слишком длинный (максимум ${FILTER_TEXT_MAX.list} символов).`);
+  return ok(joined);
+}
+
+export function validateFilterSettings(form) {
+  const out = {};
+  for (const kind of FILTER_KINDS) {
+    const f = (form && form[kind]) || {};
+    const name = FILTER_NAMES[kind];
+    out[`${kind}/action`] = f.action === 'timeout' ? 'timeout' : 'delete';
+
+    const secRaw = String(f.sec ?? '').trim();
+    if (!/^\d+$/.test(secRaw) || Number(secRaw) < FILTER_SEC.min || Number(secRaw) > FILTER_SEC.max) {
+      return fail(`${name}: длительность таймаута — целое число секунд от ${FILTER_SEC.min} до ${FILTER_SEC.max}.`);
+    }
+    out[`${kind}/sec`] = Number(secRaw);
+
+    for (const [k, spec] of Object.entries(FILTER_PARAMS[kind] || {})) {
+      const raw = String(f[k] ?? '').trim();
+      if (!/^\d+$/.test(raw) || Number(raw) < spec.min || Number(raw) > spec.max) {
+        return fail(`${name}, «${spec.label}»: целое число от ${spec.min} до ${spec.max}.`);
+      }
+      out[`${kind}/${k}`] = Number(raw);
+    }
+
+    if (kind === 'links') {
+      const parsed = parseDomainList(f.allow);
+      if (!parsed.ok) return parsed;
+      out['links/allow'] = parsed.value === '' ? null : parsed.value;
+    }
+    if (kind === 'words') {
+      const parsed = parseWordList(f.list);
+      if (!parsed.ok) return parsed;
+      out['words/list'] = parsed.value === '' ? null : parsed.value;
+    }
+  }
+  return ok(out);
+}
+
+// ---------- Очки и магазин ----------
+
+export const PTS_LIMITS = {
+  perChat: { min: 1, max: 1000, def: 10, label: 'Очков за активность' },
+  everyMin: { min: 1, max: 120, def: 5, label: 'Как часто начислять, минут' },
+  daily: { min: 0, max: 100000, def: 100, label: 'Ежедневный бонус (0 = выключен)' },
+  maxBet: { min: 1, max: 100000, def: 500, label: 'Максимальная ставка' },
+};
+export const SHOP_MAX = 10;
+export const SHOP_NAME_MAX = 30;
+export const SHOP_COST_MAX = 1000000;
+
+export function pointsSettings(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {};
+  const out = { on: p.on === true };
+  for (const [k, spec] of Object.entries(PTS_LIMITS)) {
+    out[k] = Number.isInteger(p[k]) && p[k] >= spec.min && p[k] <= spec.max ? p[k] : spec.def;
+  }
+  return out;
+}
+
+export function validatePointsSettings(inputs) {
+  const out = {};
+  for (const [k, spec] of Object.entries(PTS_LIMITS)) {
+    const raw = String(inputs?.[k] ?? '').trim();
+    if (!/^\d+$/.test(raw)) return fail(`${spec.label}: целое число от ${spec.min} до ${spec.max}.`);
+    const n = Number(raw);
+    if (n < spec.min || n > spec.max) return fail(`${spec.label}: от ${spec.min} до ${spec.max}.`);
+    out[k] = n;
+  }
+  return ok(out);
+}
+
+export function shopToList(raw) {
+  if (raw == null || typeof raw !== 'object') return [];
+  const entries = Array.isArray(raw) ? raw.map((v, i) => [i, v]) : Object.entries(raw).map(([k, v]) => [Number(k), v]);
+  return entries
+    .filter(([k, v]) => Number.isInteger(k) && v && typeof v.name === 'string' && v.name && Number.isInteger(v.cost) && v.cost >= 1)
+    .sort((a, b) => a[0] - b[0])
+    .map(([, v]) => ({ name: v.name, cost: v.cost }))
+    .slice(0, SHOP_MAX);
+}
+
+function listToShop(list) {
+  if (!list.length) return null;
+  const obj = {};
+  list.forEach((item, i) => { obj[String(i)] = { name: item.name, cost: item.cost }; });
+  return obj;
+}
+
+export function validateShopItem(nameInput, costInput) {
+  const name = String(nameInput ?? '').replace(/\s+/g, ' ').trim();
+  if (name.length < 1 || name.length > SHOP_NAME_MAX) return fail(`Название награды: от 1 до ${SHOP_NAME_MAX} символов.`);
+  const raw = String(costInput ?? '').trim();
+  if (!/^\d+$/.test(raw)) return fail(`Цена: целое число от 1 до ${SHOP_COST_MAX}.`);
+  const cost = Number(raw);
+  if (cost < 1 || cost > SHOP_COST_MAX) return fail(`Цена: от 1 до ${SHOP_COST_MAX}.`);
+  return ok({ name, cost });
+}
+
+const sameItem = (a, b) => a && b && a.name === b.name && a.cost === b.cost;
+export function shopAdd(item) {
+  return (current) => {
+    const list = shopToList(current);
+    if (list.length >= SHOP_MAX) return undefined;
+    return listToShop([...list, item]);
+  };
+}
+export function shopEdit(index, old, item) {
+  return (current) => {
+    const list = shopToList(current);
+    if (!sameItem(list[index], old)) return undefined;
+    list[index] = item;
+    return listToShop(list);
+  };
+}
+export function shopRemove(index, old) {
+  return (current) => {
+    const list = shopToList(current);
+    if (!sameItem(list[index], old)) return undefined;
+    list.splice(index, 1);
+    return listToShop(list);
+  };
+}
+
+export function topOf(raw, n = 10) {
+  const rows = raw && typeof raw === 'object'
+    ? Object.entries(raw).filter(([, user]) => user && Number.isFinite(user.b) && user.b > 0).map(([nick, user]) => ({ nick, b: Math.floor(user.b) }))
+    : [];
+  rows.sort((a, b) => b.b - a.b || a.nick.localeCompare(b.nick));
+  return { total: rows.length, top: rows.slice(0, n) };
+}
+
+export function purchasesOf(raw) {
+  if (!raw || typeof raw !== 'object') return [];
+  return Object.entries(raw)
+    .filter(([, p]) => p && typeof p.user === 'string' && typeof p.item === 'string')
+    .map(([id, p]) => ({ id, user: p.user, item: p.item, cost: Number.isFinite(p.cost) ? p.cost : 0, at: Number.isFinite(p.at) ? p.at : 0 }))
+    .sort((a, b) => b.at - a.at);
+}
+
 // ---------- Данные канала ----------
 
 // Приводим узел channels/{ник} к удобному виду для интерфейса.
@@ -234,6 +439,9 @@ export function normalizeChannel(raw) {
     games: raw.games === true,
     roulette: raw.roulette === true,
     autoPred: raw.autoPred === true,
+    points: pointsSettings(raw.points),
+    shop: shopToList(raw.shop),
+    filters: filtersSettings(raw.filters),
     accounts: accountsToList(raw.accounts),
     activeAccount: Number.isInteger(raw.activeAccount) && raw.activeAccount >= 1 && raw.activeAccount <= MAX_ACCOUNTS ? raw.activeAccount : 1,
   };
