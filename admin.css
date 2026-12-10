@@ -236,7 +236,6 @@ svg.chart g:hover .hit { fill: var(--accent-soft); }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; }
 #view-admin { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
 .kpis, .adm-list { --g: #3ecf8e; --a: #f5c451; --r: #ff5b66; }
-:root[data-theme="light"] .kpis, :root[data-theme="light"] .adm-list { --g: #12805c; --a: #8a5a00; --r: #c0212d; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 .kpi { position: relative; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: linear-gradient(160deg, var(--panel-2), var(--panel)); overflow: hidden; animation: tileIn .35s ease both; }
 .kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--border); }

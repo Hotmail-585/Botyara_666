@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark light">
+  <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
   <title>Кабинет Twitch-бота</title>
   <link rel="icon" type="image/png" href="favicon.png">
@@ -12,13 +12,9 @@
     try { var l = localStorage.getItem('bot_lang'); if (!l) { var n = String(navigator.language || 'ru').toLowerCase(); l = n.indexOf('uk') === 0 ? 'uk' : (n.indexOf('ru') === 0 || n.indexOf('be') === 0) ? 'ru' : 'en'; }
       if (l !== 'ru') { document.documentElement.style.visibility = 'hidden'; setTimeout(function () { document.documentElement.style.visibility = ''; }, 3000); } } catch (e) { /* не страшно */ }
   </script>
-  <script>
-    // Тема выбирается до отрисовки, чтобы страница не мигала
-    try { var t = localStorage.getItem('bot_theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* не страшно */ }
-  </script>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="admin.css?v=sidebar-channel-switcher-20261210">
-  <link rel="stylesheet" href="theme.css?v=sidebar-channel-switcher-20261210">
+  <link rel="stylesheet" href="style.css?v=dark-only-20261210">
+  <link rel="stylesheet" href="admin.css?v=dark-only-20261210">
+  <link rel="stylesheet" href="theme.css?v=dark-only-20261210">
   <link rel="stylesheet" href="layout.css?v=sidebar-channel-switcher-20261210">
   <script>
     // Если страница не запустилась (на GitHub залиты не все файлы или в браузере остались старые), показываем код вместо пустого экрана
@@ -30,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=sidebar-channel-switcher-20261210"></script>
+  <script type="module" src="app.js?v=dark-only-20261210"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -44,8 +40,6 @@
       <symbol id="i-crystal" viewBox="0 0 24 24"><path d="M12 2l9 10-9 10L3 12z"/><path d="M3 12h18"/></symbol>
       <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
       <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14.5a5 5 0 0 1 4 5.5"/></symbol>
-      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
-      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
       <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
       <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 4v4M9 14h.01M15 14h.01"/><circle cx="12" cy="3" r="1"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
@@ -65,9 +59,6 @@
         </div>
         <button id="newsBtn" class="iconbtn" type="button" aria-haspopup="dialog">
           <svg class="ico"><use href="#i-spark"/></svg><span class="lbl">Что нового</span><span id="newsPip" class="pip" hidden></span>
-        </button>
-        <button id="themeBtn" class="iconbtn" type="button" aria-label="Переключить тему" title="Светлая или тёмная тема">
-          <svg class="ico"><use id="themeIcon" href="#i-sun"/></svg>
         </button>
       </div>
       <div id="userbox" class="userbox" hidden>

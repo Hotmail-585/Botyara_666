@@ -224,54 +224,6 @@ svg.chart .bar { fill: var(--accent); filter: drop-shadow(0 0 4px rgba(255, 45, 
   .side .navbtn[hidden] { display: none !important; }
 }
 
-/* ---------- Светлая тема (кнопка в шапке) ---------- */
-html[data-theme="light"]:root:not(#x) {
-  --bg: #f4f2f2; --bg-side: #ffffff; --panel: #ffffff; --panel-2: #f3eeee;
-  --border: #e2d9da; --text: #1b1618; --muted: #6b6165;
-  --accent: #e0212e; --accent-hover: #c21a26; --accent-soft: rgba(224, 33, 46, .1);
-  --accent-text: #fff; --accent-ink: #c8202c;
-  --ok: #12805c; --danger: #c0212d; --warn: #8a5a00;
-  --shadow: 0 10px 30px rgba(60, 20, 25, .14);
-  color-scheme: light;
-}
-html[data-theme="light"] body {
-  background:
-    radial-gradient(900px 420px at 50% -120px, rgba(224, 33, 46, .09), transparent 70%),
-    linear-gradient(rgba(224, 33, 46, .04) 1px, transparent 1px) 0 0 / 44px 44px,
-    linear-gradient(90deg, rgba(224, 33, 46, .04) 1px, transparent 1px) 0 0 / 44px 44px,
-    var(--bg);
-}
-html[data-theme="light"] * { scrollbar-color: #d8c9cb transparent; }
-html[data-theme="light"] .topbar { background: rgba(255, 255, 255, .88); }
-html[data-theme="light"] .card { background: linear-gradient(180deg, rgba(224, 33, 46, .035), transparent 46%), var(--panel); box-shadow: 0 2px 10px rgba(60, 20, 25, .05); }
-html[data-theme="light"] .sum { background: linear-gradient(180deg, rgba(224, 33, 46, .04), transparent), var(--panel); }
-html[data-theme="light"] .sum-v.on { color: var(--text); }
-html[data-theme="light"] .sum-v::before { background: #d9cccf; }
-html[data-theme="light"] code { background: #fbeeee; border-color: #efd3d6; color: #a51d28; }
-html[data-theme="light"] .btn { background: #fff; border-color: #dccfd1; }
-html[data-theme="light"] .btn:hover { color: var(--accent); }
-html[data-theme="light"] .btn.primary, html[data-theme="light"] .btn.twitch { background: linear-gradient(180deg, #ee3340, #d41f2c); border-color: #d41f2c; color: #fff; box-shadow: 0 4px 14px rgba(224, 33, 46, .25), inset 0 1px 0 rgba(255, 255, 255, .25); }
-html[data-theme="light"] .btn.primary:hover:not(:disabled), html[data-theme="light"] .btn.twitch:hover:not(:disabled) { color: #fff; }
-html[data-theme="light"] input[type=text], html[data-theme="light"] input[type=number], html[data-theme="light"] select, html[data-theme="light"] textarea { background: #fff; border-color: #dccfd1; color: var(--text); }
-html[data-theme="light"] .langsw { background: #fff; border-color: #dccfd1; }
-html[data-theme="light"] .navbtn[aria-current="page"], html[data-theme="light"] .navbtn.active { color: var(--accent-ink); }
-html[data-theme="light"] .navbtn[aria-current="page"] { background: var(--accent-soft); }
-html[data-theme="light"] .side { background: #fff; }
-html[data-theme="light"] .item { background: var(--panel-2); }
-html[data-theme="light"] .slider { background: #d6c9cb; }
-html[data-theme="light"] .rankno.r2, html[data-theme="light"] .rankno.r3 { background: var(--panel-2); color: var(--text); }
-html[data-theme="light"] .toast { background: #fff; color: var(--text); border-color: var(--border); box-shadow: var(--shadow); }
-html[data-theme="light"] .hint-card { background: #fff7f7; }
-@media (max-width: 860px) {
-  html[data-theme="light"] .side { background: rgba(255, 255, 255, .96); border-top-color: rgba(224, 33, 46, .45); box-shadow: 0 -8px 30px rgba(60, 20, 25, .12); }
-  html[data-theme="light"] .side.more-open .navmore, html[data-theme="light"] .navbtn[aria-current="page"] { color: var(--accent-ink); }
-}
-html[data-theme="light"] .side { box-shadow: 0 6px 24px rgba(60, 20, 25, .08); }
-html[data-theme="light"] .sum-v.on::before { box-shadow: none; }
-html[data-theme="light"] .rankno.r1 { box-shadow: none; }
-html[data-theme="light"] .card h2::before { box-shadow: none; }
-html[data-theme="light"] .switch input:checked + .slider { box-shadow: none; }
-
 /* ---------- Фоновые эффекты ---------- */
 #fxCanvas { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 30; }
 

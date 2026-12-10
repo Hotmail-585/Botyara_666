@@ -691,26 +691,7 @@ function consumePredReturn() {
 
 // ---------- Тема, «Что нового», ассистент ----------
 
-const THEME_KEY = 'bot_theme';
 const NEWS_KEY = 'bot_news_seen';
-
-function currentTheme() {
-  const t = document.documentElement.getAttribute('data-theme');
-  if (t === 'light' || t === 'dark') return t;
-  return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-}
-
-function applyThemeIcon() {
-  // Показываем то, на что тема переключится: в тёмной теме солнце, в светлой луна
-  $('themeIcon').setAttribute('href', currentTheme() === 'dark' ? '#i-sun' : '#i-moon');
-}
-
-function onThemeToggle() {
-  const next = currentTheme() === 'dark' ? 'light' : 'dark';
-  document.documentElement.setAttribute('data-theme', next);
-  try { localStorage.setItem(THEME_KEY, next); } catch { /* не страшно */ }
-  applyThemeIcon();
-}
 
 function newsSeen() {
   try { return localStorage.getItem(NEWS_KEY); } catch { return null; }
@@ -955,8 +936,6 @@ function initExtras() {
     b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
     b.addEventListener('click', () => setLang(b.dataset.lang));
   }
-  applyThemeIcon();
-  $('themeBtn').addEventListener('click', onThemeToggle);
   initFx();
   $('newsPip').hidden = newsSeen() === CHANGELOG[0].id;
   $('newsBtn').addEventListener('click', openNews);

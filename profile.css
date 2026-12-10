@@ -29,10 +29,8 @@
 @media (max-width: 700px) { .pf-search { grid-template-columns: 1fr; } .pf-boards { grid-template-columns: 1fr; } }
 .topbar .wrap { min-height: 58px; align-items: center; }
 .topbar .brand { display: inline-flex; align-items: center; min-height: 58px; }
-.topbar #themeBtn { font-size: 1.1rem; width: 38px; height: 38px; }
 .pf-who { flex: 1 1 140px; }
 .pf-tiles { margin: 0; }
 @media (max-width: 700px) { .pf-rank { flex: 1 1 100%; } .pf-head { gap: 14px; } }
 
 .pf-title { font-weight: 800; letter-spacing: .12em; text-transform: uppercase; font-size: .9rem; color: var(--text); text-decoration: none; }
-.pf-theme { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 1.1rem; cursor: pointer; }

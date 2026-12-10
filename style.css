@@ -1,4 +1,4 @@
-/* Тема: тёмная по умолчанию, светлая по системе или по кнопке в шапке (атрибут data-theme на <html>). */
+/* Постоянная тёмная тема. */
 :root {
   --bg: #0a0a0b;
   --bg-side: #0e0e10;
@@ -18,46 +18,6 @@
   --shadow: 0 10px 30px rgba(0, 0, 0, .5);
   --radius: 14px;
   color-scheme: dark;
-}
-
-:root[data-theme="light"] {
-  --bg: #f5f4f4;
-  --bg-side: #ffffff;
-  --panel: #ffffff;
-  --panel-2: #f2efef;
-  --border: #ded9d9;
-  --text: #19171a;
-  --muted: #6a6469;
-  --accent: #d62828;
-  --accent-hover: #b81f1f;
-  --accent-soft: rgba(214, 40, 40, .09);
-  --accent-ink: #c01f1f;
-  --ok: #12805c;
-  --danger: #b42318;
-  --warn: #8a5a00;
-  --shadow: 0 10px 30px rgba(40, 20, 20, .18);
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --bg: #f5f4f4;
-    --bg-side: #ffffff;
-    --panel: #ffffff;
-    --panel-2: #f2efef;
-    --border: #ded9d9;
-    --text: #19171a;
-    --muted: #6a6469;
-    --accent: #d62828;
-    --accent-hover: #b81f1f;
-    --accent-soft: rgba(214, 40, 40, .09);
-    --accent-ink: #c01f1f;
-    --ok: #12805c;
-    --danger: #b42318;
-    --warn: #8a5a00;
-    --shadow: 0 10px 30px rgba(40, 20, 20, .18);
-    color-scheme: light;
-  }
 }
 
 * { box-sizing: border-box; }

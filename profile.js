@@ -96,9 +96,4 @@ $('pfForm').addEventListener('submit', (e) => {
   load();
 });
 addEventListener('popstate', load);
-$('themeBtn').addEventListener('click', () => {
-  const cur = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-  document.documentElement.setAttribute('data-theme', cur);
-  try { localStorage.setItem('bot_theme', cur); } catch { /* */ }
-});
 load();
