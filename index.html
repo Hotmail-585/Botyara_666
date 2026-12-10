@@ -17,9 +17,9 @@
     try { var t = localStorage.getItem('bot_theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* не страшно */ }
   </script>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="admin.css?v=cosmic-admin-restore-20261210">
-  <link rel="stylesheet" href="theme.css?v=stars-only-always-20261210">
-  <link rel="stylesheet" href="layout.css">
+  <link rel="stylesheet" href="admin.css?v=sidebar-channel-switcher-20261210">
+  <link rel="stylesheet" href="theme.css?v=sidebar-channel-switcher-20261210">
+  <link rel="stylesheet" href="layout.css?v=sidebar-channel-switcher-20261210">
   <script>
     // Если страница не запустилась (на GitHub залиты не все файлы или в браузере остались старые), показываем код вместо пустого экрана
     setTimeout(function () {
@@ -30,7 +30,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=stars-only-always-20261210"></script>
+  <script type="module" src="app.js?v=sidebar-channel-switcher-20261210"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -86,17 +86,6 @@
       <button id="tabCabinet" class="tab" type="button" role="tab" aria-selected="true">Кабинет</button>
       <button id="tabAdmin" class="tab" type="button" role="tab" aria-selected="false">Админ</button>
     </nav>
-
-    <!-- Выбор канала (если вас добавили модератором кабинета) -->
-    <div id="chanBarHome">
-      <div id="chanBar" class="chanbar" hidden>
-        <label class="field">
-          <span>Канал</span>
-          <select id="chanSelect"></select>
-        </label>
-        <p id="chanBarNote" class="hint"></p>
-      </div>
-    </div>
 
     <!-- Загрузка -->
     <section id="view-loading" class="view center" hidden>

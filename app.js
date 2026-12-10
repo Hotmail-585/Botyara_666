@@ -141,7 +141,6 @@ function showView(name) {
   $('main').classList.toggle('wide-cab', name === 'dashboard');
   document.body.classList.toggle('cab-wide', name === 'dashboard');
   renderTabs();
-  renderChanBar();
 }
 
 // Каналы, которые можно открыть, кроме своего: куда нас добавили модератором, а владельцу бота ещё и все подключённые.
@@ -152,32 +151,6 @@ function viewList() {
   }
   set.delete(S.nick);
   return [...set].sort();
-}
-
-// Выбор канала: виден, если нас добавили модератором чужого канала или мы владелец бота.
-function renderChanBar() {
-  const bar = $('chanBar');
-  const list = S && S.nick ? viewList() : [];
-  const show = !!S && !!S.nick && list.length > 0 && (currentView === 'dashboard' || currentView === 'nochannel');
-  bar.hidden = !show;
-  if (!show) return;
-  // В кабинете выбор канала лежит внизу меню слева; на экране «нет канала» меню нет, там он остаётся карточкой сверху.
-  const host = currentView === 'dashboard' ? $('sideNav') : $('chanBarHome');
-  if (bar.parentNode !== host) host.append(bar);
-  bar.classList.toggle('card', host !== $('sideNav'));
-  const sel = $('chanSelect');
-  const options = [S.nick, ...list];
-  const key = options.join(',');
-  if (sel.dataset.key !== key) {
-    sel.dataset.key = key;
-    sel.replaceChildren(...options.map((n) => el('option', { value: n, text: n === S.nick ? `${n} (мой канал)` : n })));
-  }
-  sel.value = S.active;
-  sel.title = S.isAdmin
-    ? 'Вы владелец бота: можно открыть любой подключённый канал и управлять им с правами владельца.'
-    : 'Выберите канал, которым хотите управлять. На чужих каналах доступны команды, авто-сообщения, фильтры, Valorant и игры.';
-  $('chanBarNote').textContent = isOwn() ? '' : `Чужой канал: ${S.active}`;
-  $('chanBarNote').hidden = isOwn();
 }
 
 let toastTimer = null;
@@ -499,14 +472,12 @@ function subscribeAccess() {
         switchChannel(nick);
       }
       maybeAutoLand();
-      renderChanBar();
     },
     (err) => {
       console.error(err);
       if (!S || S.id !== sid) return;
       S.access = [];
       S.accessLoaded = true;
-      renderChanBar();
     },
   );
 }
@@ -1378,7 +1349,6 @@ function startAdmin() {
         S.admin.loaded[key] = true;
         delete S.admin.errors[key];
         if (key === 'status') checkAdminEvents();
-        if (key === 'channels') renderChanBar();
         scheduleAdminRender(...parts, ...(Object.keys(S.admin.errors).length ? ['status'] : []));
       },
       (err) => {
@@ -2801,7 +2771,6 @@ function bindUi() {
   $('accForm').addEventListener('submit', onAccountAdd);
   $('gamesToggle').addEventListener('change', onGamesChange);
   $('modForm').addEventListener('submit', onModAdd);
-  $('chanSelect').addEventListener('change', () => switchChannel($('chanSelect').value));
   for (const b of document.querySelectorAll('.navbtn')) b.addEventListener('click', () => onNavClick(b.dataset.nav));
   bindIfPresent('pointsToggle', 'change', onPointsToggle);
   bindIfPresent('pointsForm', 'submit', onPointsSubmit);

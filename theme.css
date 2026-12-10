@@ -86,10 +86,6 @@ main.wrap.wide-cab, body.cab-wide .topbar .wrap, body.cab-wide .foot { max-width
 .navbtn[aria-current="page"]::before { content: ""; position: absolute; left: -9px; top: 22%; bottom: 22%; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
 .navbtn[aria-current="page"] .ico { color: var(--accent-ink); filter: drop-shadow(0 0 6px rgba(255, 45, 58, .7)); }
 .badge { position: absolute; top: 4px; right: 6px; margin: 0; min-width: 1.4em; padding: 1px 5px; font-size: .65rem; box-shadow: 0 0 10px rgba(255, 45, 58, .6); }
-.side .chanbar { margin: 8px 0 0; padding: 8px 2px 0; }
-.side .chanbar .field { font-size: .58rem; text-align: center; letter-spacing: .08em; }
-.side .chanbar select { padding: 5px 2px; font-size: .68rem; text-align: center; text-align-last: center; }
-.side .chanbar .hint { font-size: .62rem; text-align: center; }
 
 /* Заголовок страницы */
 .pagehead h1, .content > .panel > .pagehead h1 { text-transform: uppercase; letter-spacing: .06em; font-size: 1.25rem; font-weight: 800; }
@@ -167,8 +163,6 @@ svg.chart .bar { fill: var(--accent); filter: drop-shadow(0 0 4px rgba(255, 45, 
   .navbtn { flex: 0 0 72px; width: 72px; padding: 8px 2px; border-radius: 10px; font-size: .62rem; background: transparent; }
   .navbtn[aria-current="page"] { background: rgba(255, 45, 58, .16); color: #fff; }
   .navbtn[aria-current="page"]::before { left: 22%; right: 22%; top: -7px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
-  .side .chanbar { order: -1; flex: 0 0 110px; padding: 0 6px 0 2px; margin: 0; border: 0; border-right: 1px solid var(--border); }
-  .side .chanbar .hint { display: none; }
   .fab { bottom: 92px; }
   .toast { bottom: 96px; }
   .assist { bottom: 0; z-index: 40; }
@@ -227,7 +221,6 @@ svg.chart .bar { fill: var(--accent); filter: drop-shadow(0 0 4px rgba(255, 45, 
   .side.more-open .navmore { color: #fff; background: rgba(255, 45, 58, .16); }
   .navmore.active { color: var(--accent-ink); }
   .navmore.active::before { content: ""; position: absolute; left: 22%; right: 22%; top: -7px; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-  .side .chanbar { flex: 0 0 100%; order: 2; border: 0; padding: 0 4px 4px; }
   .side .navbtn[hidden] { display: none !important; }
 }
 

@@ -69,7 +69,6 @@
   .cab { grid-template-columns: 180px minmax(0, 1fr); }
   .side { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; padding: 10px 8px; overflow-y: auto; scrollbar-width: thin; }
   .side .navgroup { grid-column: 1 / -1; margin: 3px 6px; }
-  .side .chanbar { grid-column: 1 / -1; margin: 4px 0 0; }
   .side .navbtn { min-width: 0; min-height: 60px; justify-content: center; padding: 8px 3px; border-radius: 12px; text-align: center; font-size: .63rem; line-height: 1.15; }
   .side .navbtn[hidden] { display: none; }
   .side .navbtn span:not(.badge) { overflow-wrap: normal; word-break: normal; }
