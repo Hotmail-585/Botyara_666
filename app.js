@@ -6,6 +6,7 @@ import {
 
 import { getLang, setLang, locale } from './i18n.js';
 import { config } from './config.js';
+import { initFx, nextFx, FX } from './fx.js?v=cosmic-admin-restore-20261210';
 import { CHANGELOG } from './changelog.js';
 import { initMusic, consumeMusicReturn } from './music-ui.js';
 import { QUICK, answer as assistAnswer } from './assistant.js?v=settings-load-fix-20261209';
@@ -985,6 +986,8 @@ function initExtras() {
   }
   applyThemeIcon();
   $('themeBtn').addEventListener('click', onThemeToggle);
+  initFx();
+  $('fxBtn').addEventListener('click', () => { const id = nextFx(); toast(FX.find((f) => f.id === id).name, 'ok'); });
   $('newsPip').hidden = newsSeen() === CHANGELOG[0].id;
   $('newsBtn').addEventListener('click', openNews);
   $('newsClose').addEventListener('click', () => $('newsDlg').close());
@@ -1360,6 +1363,7 @@ const ADMIN_SOURCES = [
   ['admin/channelStats', 'stats', ['channels']],
   ['admin/settings', 'settings', ['limits']],
   ['admin/blocked', 'blocked', ['channels']],
+  ['clipperOpen', 'clipperOpen', ['limits']],
 ];
 
 function startAdmin() {
@@ -1422,7 +1426,59 @@ function renderAdmin(parts = new Set(['status', 'alerts', 'channels', 'limits'])
   if (parts.has('alerts')) renderAlerts();
   if (parts.has('channels')) renderAdminChannels();
   if (parts.has('limits')) renderLimits();
+  renderKpis();
   updateNotifyButton();
+}
+
+let admChip = 'all';
+let admSort = 'activity';
+
+function kpi(label, value, sub, cls, bar) {
+  return el('div', { class: 'kpi' + (cls ? ' ' + cls : '') }, [
+    el('div', { class: 'kpi-label', text: label }),
+    el('div', { class: 'kpi-value', text: value }),
+    el('div', { class: 'kpi-sub', text: sub || '' }),
+    Number.isFinite(bar) ? el('div', { class: 'kpi-bar' }, [el('i', { style: `width:${Math.max(2, Math.min(100, Math.round(bar * 100)))}%` })]) : null,
+  ]);
+}
+
+function renderKpis() {
+  const A = S?.admin;
+  const box = $('admKpi');
+  if (!A || !box) return;
+  box.replaceChildren();
+  const st = A.status;
+  const now = serverNow();
+  if (!st) { box.append(kpi('Бот', A.loaded.status ? 'нет данных' : '…', '', 'warn')); return; }
+  const online = botOnline(st, now);
+  const tw = st.twitch || {};
+  const c = st.channels || {};
+  const lim = st.limits || {};
+  const h = st.henrik || {};
+  const rows = A.loaded.channels ? buildAdminRows(A.channels, A.stats, A.blocked) : [];
+  const msgs = rows.reduce((n, r) => n + (r.stat.messages || 0), 0);
+  const ranks = rows.reduce((n, r) => n + (r.stat.rank || 0), 0);
+  const alerts = alertsOf(st);
+  const bad = alerts.filter((a) => a.level !== 'info').length;
+
+  box.append(
+    kpi('Бот', online ? 'онлайн' : 'не отвечает', online && Number.isFinite(st.startedAt) ? 'без перезапуска ' + formatDuration(now - st.startedAt) : (Number.isFinite(st.heartbeatAt) ? 'сигнал ' + formatAgo(now - st.heartbeatAt) : ''), online ? 'ok' : 'bad'),
+    kpi('Twitch', tw.connected ? 'подключён' : 'нет связи', Number.isFinite(tw.lastDisconnectAt) ? 'разрыв ' + formatAgo(now - tw.lastDisconnectAt) : 'разрывов не было', tw.connected ? 'ok' : 'bad'),
+    kpi('Каналы', `${c.total ?? 0}${lim.maxChannels ? ' / ' + lim.maxChannels : ''}`, `работают ${c.enabled ?? 0} · блок ${c.blocked ?? 0}`, '', lim.maxChannels ? (c.total || 0) / lim.maxChannels : null),
+    kpi('Сообщений в чатах', msgs.toLocaleString('ru-RU'), `команд !rank: ${ranks.toLocaleString('ru-RU')}`),
+    kpi('HenrikDev', `${h.requestsHour ?? 0} / час`, `ошибок за час ${h.errorsHour ?? 0} · за сутки ${h.requestsDay ?? 0} запросов`, (h.errorsHour || 0) > 5 ? 'warn' : '', Number.isFinite(h.remaining) && Number.isFinite(h.limit) && h.limit ? h.remaining / h.limit : null),
+    kpi('Оповещения', String(bad), bad ? 'требуют внимания' : 'всё спокойно', bad ? 'warn' : 'ok'),
+  );
+  const alertCount = $('admAlertN');
+  if (alertCount) {
+    alertCount.hidden = !bad;
+    alertCount.textContent = String(bad);
+  }
+}
+
+function setAdmTab(name) {
+  for (const tab of document.querySelectorAll('[data-atab]')) tab.setAttribute('aria-selected', String(tab.dataset.atab === name));
+  for (const pane of document.querySelectorAll('[data-apane]')) pane.hidden = pane.dataset.apane !== name;
 }
 
 function kvRow(grid, label, value) {
@@ -1544,6 +1600,8 @@ const STATUS_VIEW = {
   blocked: ['Заблокирован', 'bad'],
 };
 
+const ADM_CHIPS = [['all', 'Все'], ['active', 'Работают'], ['off', 'Выключены'], ['blocked', 'Заблокированы']];
+
 function renderAdminChannels() {
   const A = S.admin;
   const list = $('chanList');
@@ -1552,57 +1610,64 @@ function renderAdminChannels() {
 
   const rows = buildAdminRows(A.channels, A.stats, A.blocked);
   $('chanCount').textContent = `(${rows.length})`;
-  const q = A.filter.trim().toLowerCase();
-  const shown = q ? rows.filter((r) => r.nick.includes(q)) : rows;
   const now = serverNow();
+
+  const inChip = (r) => admChip === 'all' || (admChip === 'active' && r.status === 'active') || (admChip === 'off' && (r.status === 'off' || r.status === 'auto-off')) || (admChip === 'blocked' && r.status === 'blocked');
+  const chips = $('admChips');
+  chips.replaceChildren();
+  for (const [key, label] of ADM_CHIPS) {
+    const count = rows.filter((r) => key === 'all' || (key === 'active' && r.status === 'active') || (key === 'off' && (r.status === 'off' || r.status === 'auto-off')) || (key === 'blocked' && r.status === 'blocked')).length;
+    chips.append(el('button', { class: 'ftab', type: 'button', role: 'tab', 'aria-selected': String(admChip === key), onclick: () => { admChip = key; renderAdminChannels(); } }, [el('span', { text: label }), el('span', { class: 'cnt', text: String(count) })]));
+  }
+
+  const q = A.filter.trim().toLowerCase();
+  const shown = rows.filter((r) => inChip(r) && (!q || r.nick.includes(q)));
+  const by = {
+    activity: (x, y) => (y.stat.lastMessageAt || 0) - (x.stat.lastMessageAt || 0),
+    messages: (x, y) => (y.stat.messages || 0) - (x.stat.messages || 0),
+    nick: (x, y) => x.nick.localeCompare(y.nick),
+  }[admSort] || (() => 0);
+  shown.sort(by);
+  const maxMsgs = Math.max(1, ...rows.map((r) => r.stat.messages || 0));
 
   for (const r of shown) {
     const [label, cls] = STATUS_VIEW[r.status];
-    const head = el('div', { class: 'chan-head' }, [
-      /^[a-z0-9_]{3,25}$/.test(r.nick)
-        ? el('a', { href: `https://www.twitch.tv/${r.nick}`, target: '_blank', rel: 'noopener', text: r.nick })
-        : el('span', { text: r.nick }),
-      el('span', { class: 'pill ' + cls, text: label }),
+    const nameEl = /^[a-z0-9_]{3,25}$/.test(r.nick)
+      ? el('a', { href: `https://www.twitch.tv/${r.nick}`, target: '_blank', rel: 'noopener', text: r.nick })
+      : el('span', { text: r.nick });
+    const live = r.stat.lastMessageAt && now - r.stat.lastMessageAt < 10 * 60 * 1000;
+    const activity = r.stat.lastMessageAt ? 'чат ' + formatAgo(now - r.stat.lastMessageAt) : 'чат молчит';
+    const metrics = el('div', { class: 'chan-metrics' }, [
+      el('span', { text: `💬 ${(r.stat.messages || 0).toLocaleString('ru-RU')}` }),
+      el('span', { text: `!rank ${r.stat.rank || 0}` }),
+      el('span', { text: `команд ${r.commands}` }),
+      el('span', { text: `авто ${r.timers}` }),
+      el('span', { class: live ? 'hot' : '', text: activity }),
     ]);
-    const activity = r.stat.lastMessageAt
-      ? `последнее сообщение в чате ${formatAgo(now - r.stat.lastMessageAt)}`
-      : 'сообщений в чате ещё не было';
     const main = el('div', { class: 'item-main' }, [
-      head,
+      el('div', { class: 'chan-head' }, [nameEl, el('span', { class: 'pill ' + cls, text: label })]),
       el('div', { class: 'chan-meta', text: `Valorant: ${r.name || '—'}#${r.tag || '—'} (${r.region})` }),
-      el('div', { class: 'chan-meta', text: `Команд: ${r.commands} · авто-сообщений: ${r.timers} · !rank: ${r.stat.rank} · своих команд: ${r.stat.cmd} · сообщений в чате: ${r.stat.messages}` }),
-      el('div', { class: 'chan-meta', text: activity }),
+      metrics,
+      el('div', { class: 'chan-bar' }, [el('i', { style: `width:${Math.max(1, Math.round(((r.stat.messages || 0) / maxMsgs) * 100))}%` })]),
       r.blocked ? el('div', { class: 'chan-reason', text: 'Причина блокировки: ' + (r.blocked.reason || 'не указана') }) : null,
     ]);
 
-    const actions = [];
-    actions.push(el('button', {
-      class: 'btn small', type: 'button', text: 'Открыть в кабинете',
-      onclick: () => openChannelAsAdmin(r.nick),
-    }));
+    const more = el('div', { class: 'chan-more', hidden: '' });
+    const actions = [el('button', { class: 'btn small primary', type: 'button', text: 'Открыть', title: 'Открыть в кабинете', onclick: () => openChannelAsAdmin(r.nick) })];
     if (r.status !== 'blocked') {
-      actions.push(el('button', {
-        class: 'btn small', type: 'button', text: r.enabled ? 'Выключить' : 'Включить',
-        onclick: () => adminSetEnabled(r.nick, !r.enabled),
-      }));
-      actions.push(el('button', {
-        class: 'btn small danger', type: 'button', text: 'Заблокировать',
-        onclick: () => adminBlock(r.nick),
-      }));
+      actions.push(el('button', { class: 'btn small', type: 'button', text: r.enabled ? 'Выключить' : 'Включить', onclick: () => adminSetEnabled(r.nick, !r.enabled) }));
+      more.append(el('button', { class: 'btn small danger', type: 'button', text: 'Заблокировать', onclick: () => adminBlock(r.nick) }));
     } else {
-      actions.push(el('button', {
-        class: 'btn small', type: 'button', text: 'Разблокировать',
-        onclick: () => adminUnblock(r.nick),
-      }));
+      actions.push(el('button', { class: 'btn small', type: 'button', text: 'Разблокировать', onclick: () => adminUnblock(r.nick) }));
     }
-    actions.push(el('button', {
-      class: 'btn small danger', type: 'button', text: 'Удалить',
-      onclick: () => adminRemove(r.nick),
-    }));
+    more.append(el('button', { class: 'btn small danger', type: 'button', text: 'Удалить', onclick: () => adminRemove(r.nick) }));
+    actions.push(el('button', { class: 'btn small ghost', type: 'button', text: '⋯', title: 'Ещё', 'aria-label': 'Ещё', onclick: () => { more.hidden = !more.hidden; } }));
 
+    const initial = (r.nick[0] || '?').toUpperCase();
     list.append(el('li', { class: 'item chan' + (r.status === 'blocked' ? ' blocked' : '') }, [
+      el('div', { class: 'chan-ava ' + cls, 'aria-hidden': 'true', text: initial }),
       main,
-      el('div', { class: 'item-actions' }, actions),
+      el('div', { class: 'item-actions' }, [...actions, more]),
     ]));
   }
 
@@ -1616,6 +1681,12 @@ function renderLimits() {
   const A = S.admin;
   const st = A.status;
   const settings = A.settings && typeof A.settings === 'object' ? A.settings : {};
+  const clipOpen = $('clipOpenToggle');
+  if (clipOpen) {
+    clipOpen.checked = A.clipperOpen === true;
+    clipOpen.disabled = !A.loaded.clipperOpen;
+    $('clipOpenLabel').textContent = A.clipperOpen === true ? 'Открыт всем' : 'Только админы';
+  }
   for (const [id, key] of LIMIT_FIELDS) {
     const input = $(id);
     const def = st?.defaults?.[key];
@@ -1626,6 +1697,19 @@ function renderLimits() {
   $('limitsNote').textContent = l
     ? `Сейчас действует: каналов до ${l.maxChannels}, команд до ${l.maxCommands}, авто-сообщений до ${l.maxTimers}, ${l.inactiveDays ? `отключение после ${l.inactiveDays} дн. тишины` : 'автоотключение выключено'}. Лимиты не удаляют то, что уже есть: они только не дают добавить сверх нормы.`
     : '';
+}
+
+async function onClipOpenChange() {
+  const box = $('clipOpenToggle');
+  const value = box.checked;
+  box.disabled = true;
+  const ok = await save(
+    () => set(ref(db, 'clipperOpen'), value),
+    value ? 'Автоклипер открыт всем' : 'Автоклипер снова только для админов',
+    PERM_HINT,
+  );
+  if (!ok) box.checked = S?.admin?.clipperOpen === true;
+  box.disabled = false;
 }
 
 // ---------- Админ-панель: действия ----------
@@ -2748,7 +2832,10 @@ function bindUi() {
     S.admin.filter = $('chanSearch').value;
     renderAdminChannels();
   });
+  $('admSort').addEventListener('change', () => { admSort = $('admSort').value; if (S?.admin) renderAdminChannels(); });
+  for (const tab of document.querySelectorAll('[data-atab]')) tab.addEventListener('click', () => setAdmTab(tab.dataset.atab));
   $('limitsForm').addEventListener('submit', onLimitsSubmit);
+  bindIfPresent('clipOpenToggle', 'change', onClipOpenChange);
   for (const [id] of LIMIT_FIELDS) $(id).addEventListener('input', () => { if (S) S.dirtyLimits = true; });
   $('notifyBtn').addEventListener('click', onNotifyClick);
 

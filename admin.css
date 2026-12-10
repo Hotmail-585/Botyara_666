@@ -305,3 +305,5 @@ svg.chart g:hover .hit { fill: var(--accent-soft); }
 @media (min-width: 900px) and (min-height: 540px) and (max-width: 1180px) {
   .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+.clip-open { padding: 4px 0 14px; margin-bottom: 12px; border-bottom: 1px solid var(--border); gap: 14px; }
+.clip-open p { margin: 2px 0 0; }
