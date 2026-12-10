@@ -6,7 +6,7 @@ import {
 
 import { getLang, setLang, locale } from './i18n.js';
 import { config } from './config.js';
-import { initFx, nextFx, FX } from './fx.js?v=cosmic-admin-restore-20261210';
+import { initFx } from './fx.js?v=stars-only-always-20261210';
 import { CHANGELOG } from './changelog.js';
 import { initMusic, consumeMusicReturn } from './music-ui.js';
 import { QUICK, answer as assistAnswer } from './assistant.js?v=settings-load-fix-20261209';
@@ -987,7 +987,6 @@ function initExtras() {
   applyThemeIcon();
   $('themeBtn').addEventListener('click', onThemeToggle);
   initFx();
-  $('fxBtn').addEventListener('click', () => { const id = nextFx(); toast(FX.find((f) => f.id === id).name, 'ok'); });
   $('newsPip').hidden = newsSeen() === CHANGELOG[0].id;
   $('newsBtn').addEventListener('click', openNews);
   $('newsClose').addEventListener('click', () => $('newsDlg').close());

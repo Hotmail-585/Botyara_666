@@ -281,9 +281,6 @@ html[data-theme="light"] .switch input:checked + .slider { box-shadow: none; }
 
 /* ---------- Фоновые эффекты ---------- */
 #fxCanvas { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 30; }
-#fxCanvas[hidden] { display: none; }
-html[data-fx="off"] #fxBtn { opacity: .6; }
-html:not([data-fx="off"]) #fxBtn { color: var(--accent-ink); }
 
 /* ---------- Мелочи ---------- */
 
