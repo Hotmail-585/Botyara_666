@@ -1397,7 +1397,11 @@ function renderKpis() {
   box.replaceChildren();
   const st = A.status;
   const now = serverNow();
-  if (!st) { box.append(kpi('Бот', A.loaded.status ? 'нет данных' : '…', '', 'warn')); return; }
+  if (!st) {
+    const status = A.errors.status ? 'нет доступа' : A.loaded.status ? 'нет данных' : '…';
+    box.append(kpi('Бот', status, A.errors.status ? 'admin/status · ' + A.errors.status : '', 'warn'));
+    return;
+  }
   const online = botOnline(st, now);
   const tw = st.twitch || {};
   const c = st.channels || {};
@@ -1443,8 +1447,8 @@ function renderBotState() {
 
   const setState = (cls, text) => box.append(el('span', { class: 'dot ' + cls, 'aria-hidden': 'true' }), el('span', { text }));
 
-  if (Object.keys(A.errors).length) {
-    setState('bad', 'Нет доступа к данным админ-панели (' + Object.values(A.errors)[0] + '). ' + PERM_HINT);
+  if (A.errors.status) {
+    setState('bad', `Нет доступа к admin/status (${A.errors.status}). ${PERM_HINT}`);
     return;
   }
   if (!A.loaded.status) { setState('warn', 'Загрузка…'); return; }
@@ -1521,6 +1525,15 @@ function renderBotState() {
   if (Number.isFinite(h.lastOkAt)) last += `, последний успешный ответ ${formatAgo(now - h.lastOkAt)}`;
   kvRow(grid, 'HenrikDev: последний ответ', last);
   if (h.lastError && Number.isFinite(h.lastErrorAt)) kvRow(grid, 'HenrikDev: последняя ошибка', `${h.lastError} (${formatAgo(now - h.lastErrorAt)})`);
+
+  const partialErrors = Object.entries(A.errors).filter(([key]) => key !== 'status');
+  if (partialErrors.length) {
+    const labels = partialErrors.map(([key, code]) => {
+      const source = ADMIN_SOURCES.find(([, sourceKey]) => sourceKey === key);
+      return `${source ? source[0] : key} (${code})`;
+    });
+    setState('warn', `Часть данных недоступна: ${labels.join(', ')}. Остальные данные показаны.`);
+  }
 }
 
 const ALERT_LEVEL = { info: ['Инфо', ''], warn: ['Внимание', 'warn'], error: ['Ошибка', 'bad'] };
@@ -1554,6 +1567,7 @@ function renderAdminChannels() {
   const A = S.admin;
   const list = $('chanList');
   list.replaceChildren();
+  if (A.errors.channels) { $('chanEmpty').textContent = `Нет доступа к channels (${A.errors.channels}). ${PERM_HINT}`; $('chanEmpty').hidden = false; return; }
   if (!A.loaded.channels) { $('chanEmpty').textContent = 'Загрузка…'; $('chanEmpty').hidden = false; return; }
 
   const rows = buildAdminRows(A.channels, A.stats, A.blocked);
@@ -1642,7 +1656,9 @@ function renderLimits() {
     if (!S.dirtyLimits) input.value = Number.isInteger(settings[key]) ? String(settings[key]) : '';
   }
   const l = st?.limits;
-  $('limitsNote').textContent = l
+  $('limitsNote').textContent = A.errors.settings
+    ? `Нет доступа к admin/settings (${A.errors.settings}). ${PERM_HINT}`
+    : l
     ? `Сейчас действует: каналов до ${l.maxChannels}, команд до ${l.maxCommands}, авто-сообщений до ${l.maxTimers}, ${l.inactiveDays ? `отключение после ${l.inactiveDays} дн. тишины` : 'автоотключение выключено'}. Лимиты не удаляют то, что уже есть: они только не дают добавить сверх нормы.`
     : '';
 }
