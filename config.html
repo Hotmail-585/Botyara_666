@@ -6,10 +6,10 @@
   <meta name="color-scheme" content="dark light">
   <meta name="referrer" content="no-referrer">
   <title>Настройки расширения</title>
-  <link rel="stylesheet" href="extension.css?v=customizer-20261212">
-  <link rel="stylesheet" href="config.css?v=customizer-20261212">
+  <link rel="stylesheet" href="extension.css?v=ember-20261212">
+  <link rel="stylesheet" href="config.css?v=ember-20261212">
   <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
-  <script type="module" src="extension-config.js?v=customizer-20261212"></script>
+  <script type="module" src="extension-config.js?v=ember-20261212"></script>
 </head>
 <body>
   <main class="ext config-page">
@@ -24,47 +24,17 @@
     </header>
     <p class="sub">Настройки сохраняются для канала и будут видны всем зрителям.</p>
     <form id="settingsForm">
-      <section class="config-section">
-        <h2>Цветовая тема</h2>
-        <label class="setting-field" for="themeSelect">Основа
-          <select id="themeSelect">
-            <option value="ember">Ember — тёмная</option>
-            <option value="twitch">Twitch — фиолетовая</option>
-            <option value="ocean">Океан — синяя</option>
-            <option value="light">Светлая</option>
-          </select>
-        </label>
-        <div class="color-grid">
-          <label class="setting-field" for="backgroundColor">Фон панели<input id="backgroundColor" type="color" value="#0e0e10"></label>
-          <label class="setting-field" for="surfaceColor">Фон карточек<input id="surfaceColor" type="color" value="#131316"></label>
-          <label class="setting-field" for="raisedColor">Фон кнопок<input id="raisedColor" type="color" value="#1b1b20"></label>
-          <label class="setting-field" for="textColor">Основной текст<input id="textColor" type="color" value="#f4f4f5"></label>
-          <label class="setting-field" for="mutedColor">Вторичный текст<input id="mutedColor" type="color" value="#a8a8b3"></label>
-          <label class="setting-field" for="accentColor">Акцент<input id="accentColor" type="color" value="#ff4d3d"></label>
-        </div>
-      </section>
-      <section class="config-section">
-        <h2>Размеры и форма</h2>
-        <label class="setting-field" for="fontScale">Размер текста <output id="fontScaleValue">100%</output>
-          <input id="fontScale" type="range" min="85" max="125" step="5" value="100">
-        </label>
-        <label class="setting-field" for="density">Плотность элементов <output id="densityValue">100%</output>
-          <input id="density" type="range" min="70" max="140" step="5" value="100">
-        </label>
-        <label class="setting-field" for="roundness">Скругление углов <output id="roundnessValue">12 px</output>
-          <input id="roundness" type="range" min="0" max="24" step="2" value="12">
-        </label>
-      </section>
-      <section class="config-section">
-        <h2>Элементы панели</h2>
-        <label class="check-setting"><input id="showHeader" type="checkbox" checked><span>Название канала и обновление</span></label>
-        <label class="check-setting"><input id="showSummary" type="checkbox" checked><span>Сводка статистики</span></label>
-        <label class="check-setting"><input id="showPodium" type="checkbox" checked><span>Тройка лидеров</span></label>
-        <label class="check-setting"><input id="showAvatars" type="checkbox" checked><span>Аватары пользователей</span></label>
-        <label class="check-setting"><input id="showFollowers" type="checkbox" checked><span>Вкладка «Фолловеры»</span></label>
-        <label class="check-setting"><input id="showMessages" type="checkbox" checked><span>Вкладка «Сообщения»</span></label>
-        <label class="check-setting"><input id="showFooter" type="checkbox" checked><span>Подпись внизу панели</span></label>
-      </section>
+      <label class="setting-field" for="themeSelect">Цветовая тема
+        <select id="themeSelect">
+          <option value="ember">Ember — красная</option>
+          <option value="twitch">Twitch — фиолетовая</option>
+          <option value="ocean">Океан — синяя</option>
+          <option value="light">Светлая</option>
+        </select>
+      </label>
+      <label class="setting-field" for="accentColor">Цвет акцента
+        <span class="color-control"><input id="accentColor" type="color" value="#ff4d3d"><span>Можно выбрать свой цвет</span></span>
+      </label>
       <div class="config-actions">
         <button id="saveSettings" class="tab active" type="submit" disabled>Сохранить</button>
         <button id="resetSettings" class="tab" type="button" disabled>Сбросить</button>

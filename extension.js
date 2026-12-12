@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { initApi, apiBases, getPublicConfig } from './fb.js';
+import { initApi, apiBases } from './fb.js';
 
 initApi([config.apiUrl, ...(config.apiUrls || [])]);
 
@@ -16,21 +16,17 @@ let contextTimeoutId = null;
 let followerCursors = [''];
 let followerPageIndex = 0;
 let followerLoadGeneration = 0;
-let twitchClientId = String(config.twitchClientId || '');
-let twitchClientIdPromise = null;
-let helixToken = '';
-let avatarGeneration = 0;
-const avatarCache = new Map();
 
 function setStatus(text, error = false) {
   $('status').textContent = text || '';
   $('status').classList.toggle('error', error);
 }
 
-function applyTheme(theme, accent = '') {
+function applyTheme(theme, accent = '', remember = false) {
   const allowed = ['ember', 'twitch', 'ocean', 'light'];
   const selected = allowed.includes(theme) ? theme : 'ember';
   document.documentElement.dataset.theme = selected;
+  if (remember) localStorage.setItem('extension-theme', selected);
   if (/^#[\da-f]{6}$/i.test(accent)) {
     document.documentElement.style.setProperty('--accent', accent);
     document.documentElement.style.setProperty('--accent-text', accent);
@@ -41,99 +37,25 @@ function applyTheme(theme, accent = '') {
     document.documentElement.style.removeProperty('--accent-soft');
   }
 }
-applyTheme('ember');
+applyTheme(localStorage.getItem('extension-theme') || 'ember');
 
 function applyBroadcasterSettings(record) {
   if (!record?.content) return;
   try {
     const settings = JSON.parse(record.content);
-    applyTheme(settings.theme, settings.accent || settings.colors?.accent || '');
-    const root = document.documentElement;
-    const colors = settings.colors || {};
-    const variables = {
-      background: '--page-bg', surface: '--surface', raised: '--surface-raised',
-      text: '--text', muted: '--muted', accent: '--accent',
-    };
-    for (const [key, variable] of Object.entries(variables)) {
-      if (/^#[\da-f]{6}$/i.test(colors[key] || '')) root.style.setProperty(variable, colors[key]);
-    }
-    if (Number.isFinite(Number(settings.fontScale))) root.style.setProperty('--custom-font-size', `${14 * Math.max(85, Math.min(125, Number(settings.fontScale))) / 100}px`);
-    if (Number.isFinite(Number(settings.density))) root.style.setProperty('--spacing-scale', String(Math.max(70, Math.min(140, Number(settings.density))) / 100));
-    if (Number.isFinite(Number(settings.roundness))) root.style.setProperty('--panel-radius', `${Math.max(0, Math.min(24, Number(settings.roundness)))}px`);
-    root.classList.toggle('hide-avatars', settings.showAvatars === false);
-    root.classList.toggle('hide-summary', settings.showSummary === false);
-    root.classList.toggle('hide-podium', settings.showPodium === false);
-    const header = document.querySelector('.ext-head');
-    const footer = document.querySelector('footer');
-    if (header) header.hidden = settings.showHeader === false;
-    if (footer) footer.hidden = settings.showFooter === false;
-    document.querySelector('[data-page="followers"]').hidden = settings.showFollowers === false;
-    document.querySelector('[data-page="messages"]').hidden = settings.showMessages === false;
-    if (settings.showFollowers === false && document.querySelector('[data-page="followers"]').classList.contains('active')) selectPage('time');
-    if (settings.showMessages === false && document.querySelector('[data-page="messages"]').classList.contains('active')) selectPage('time');
+    applyTheme(settings.theme, settings.accent);
   } catch { /* ignore invalid saved settings */ }
 }
 
-function twitchAvatarUrl(row) {
-  return String(row.profile_image_url || row.user_profile_image_url || row.avatar_url || '');
+function twitchAvatarUrl(row, fallbackLogin = '') {
+  const directUrl = row.profile_image_url || row.user_profile_image_url || row.avatar_url || '';
+  if (directUrl) return directUrl;
+  const login = String(row.user_login || row.user || row.user_name || fallbackLogin).trim();
+  return login ? `https://unavatar.io/twitch/${encodeURIComponent(login)}` : '';
 }
 
 function hideFailedAvatar(image) {
   image.addEventListener('error', () => { image.hidden = true; }, { once: true });
-}
-
-function loginOf(row) {
-  return String(row.user_login || row.user || row.user_name || '').trim().toLowerCase();
-}
-
-async function ensureTwitchClientId() {
-  if (twitchClientId) return twitchClientId;
-  if (!twitchClientIdPromise) {
-    twitchClientIdPromise = getPublicConfig()
-      .then((publicConfig) => { twitchClientId = String(publicConfig?.twitchClientId || ''); return twitchClientId; })
-      .catch(() => twitchClientId);
-  }
-  return twitchClientIdPromise;
-}
-
-async function resolveAvatars(rows) {
-  if (!helixToken || !await ensureTwitchClientId()) return;
-  for (const row of rows) {
-    const login = loginOf(row);
-    const direct = row.profile_image_url || row.user_profile_image_url || row.avatar_url;
-    if (login && direct) avatarCache.set(login, String(direct));
-  }
-  const logins = [...new Set(rows.map(loginOf).filter((login) => login && !avatarCache.has(login)))];
-  for (let offset = 0; offset < logins.length; offset += 100) {
-    const batch = logins.slice(offset, offset + 100);
-    const params = new URLSearchParams();
-    batch.forEach((login) => params.append('login', login));
-    try {
-      const response = await fetch(`https://api.twitch.tv/helix/users?${params}`, {
-        headers: { 'Client-ID': twitchClientId, Authorization: `Extension ${helixToken}` },
-        cache: 'no-store',
-      });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) continue;
-      for (const user of Array.isArray(body.data) ? body.data : []) {
-        const login = String(user.login || '').toLowerCase();
-        if (login) avatarCache.set(login, String(user.profile_image_url || ''));
-      }
-      for (const login of batch) if (!avatarCache.has(login)) avatarCache.set(login, '');
-    } catch { /* keep names visible if Twitch's API is temporarily unavailable */ }
-  }
-  for (const row of rows) {
-    const login = loginOf(row);
-    if (login && avatarCache.get(login)) row.profile_image_url = avatarCache.get(login);
-  }
-}
-
-async function loadBoardAvatars() {
-  const generation = ++avatarGeneration;
-  const rows = boardRows();
-  if (!rows || !helixToken) return;
-  await resolveAvatars(rows);
-  if (generation === avatarGeneration && currentData) renderBoard();
 }
 
 async function request(path, init) {
@@ -182,7 +104,7 @@ function renderFollowers(rows) {
     const displayName = String(row.user_name || row.user_login || '');
     const avatar = document.createElement('img');
     avatar.className = 'follower-avatar';
-    const avatarUrl = twitchAvatarUrl(row);
+    const avatarUrl = twitchAvatarUrl(row, displayName);
     if (avatarUrl) avatar.src = avatarUrl;
     avatar.alt = '';
     avatar.loading = 'lazy';
@@ -273,7 +195,6 @@ async function loadFollowersPage(pageIndex = 0, reset = false) {
     }
     const rows = Array.isArray(result.data) ? result.data : [];
     rows.sort((a, b) => new Date(a.followed_at).getTime() - new Date(b.followed_at).getTime());
-    await resolveAvatars(rows);
     renderFollowers(rows);
     const nextCursor = String(result.pagination?.cursor || '');
     if (nextCursor && oldestFirstPage === 0) followerCursors[1] = nextCursor;
@@ -344,7 +265,7 @@ function makePodiumSlot(row, place, metric) {
   const slot = makeEl('div', `pod-slot place-${place}`);
   const name = String(row.user || '');
   const avatar = makeEl('img', 'pod-avatar');
-  const avatarUrl = twitchAvatarUrl(row);
+  const avatarUrl = twitchAvatarUrl(row, name);
   if (avatarUrl) avatar.src = avatarUrl;
   avatar.alt = '';
   avatar.hidden = !avatarUrl;
@@ -440,7 +361,6 @@ function selectPage(page) {
     boardMetric = page;
     $('boardSearch').value = '';
     renderBoard();
-    loadBoardAvatars();
   }
 }
 
@@ -450,7 +370,6 @@ function render(data) {
   $('channelName').textContent = `#${data.chan}`;
   $('boardSearch').value = '';
   renderBoard();
-  loadBoardAvatars();
   if (channelChanged) loadFollowersPage(0, true);
   setStatus('');
 }
@@ -530,9 +449,8 @@ document.querySelectorAll('#periods button').forEach((button) => button.addEvent
   if (button.disabled) return;
   boardPeriod = button.dataset.period;
   renderBoard();
-  loadBoardAvatars();
 }));
-$('boardSearch').addEventListener('input', () => { renderBoard(); loadBoardAvatars(); });
+$('boardSearch').addEventListener('input', renderBoard);
 $('refreshBtn').addEventListener('click', () => load(true));
 $('connectBtn').addEventListener('click', prepareAuthorization);
 $('previousFollowers').addEventListener('click', () => loadFollowersPage(followerPageIndex - 1));
@@ -553,8 +471,6 @@ if (oauth.has('error')) {
     if (currentData) render(currentData);
   });
   window.Twitch.ext.onAuthorized((auth) => {
-    helixToken = String(auth.helixToken || window.Twitch.ext.viewer?.helixToken || '');
-    ensureTwitchClientId().then(() => { if (currentData) loadBoardAvatars(); });
     const nextChannelId = String(auth.channelId || '');
     if (!nextChannelId) return;
     if (contextTimeoutId !== null) {
