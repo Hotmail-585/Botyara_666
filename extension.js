@@ -22,6 +22,16 @@ function setStatus(text, error = false) {
   $('status').classList.toggle('error', error);
 }
 
+function applyTheme(theme) {
+  const allowed = ['ember', 'twitch', 'ocean', 'light'];
+  const selected = allowed.includes(theme) ? theme : 'ember';
+  document.documentElement.dataset.theme = selected;
+  localStorage.setItem('extension-theme', selected);
+  const selector = $('themeSelect');
+  if (selector) selector.value = selected;
+}
+applyTheme(localStorage.getItem('extension-theme') || 'ember');
+
 async function request(path, init) {
   let lastError = 'network';
   for (const base of apiBases()) {
@@ -66,9 +76,13 @@ function renderFollowers(rows) {
     const identity = document.createElement('div');
     identity.className = 'follower-identity';
     const displayName = String(row.user_name || row.user_login || '');
-    const avatar = document.createElement('span');
+    const avatar = document.createElement('img');
     avatar.className = 'follower-avatar';
-    avatar.textContent = displayName.slice(0, 1).toUpperCase() || '?';
+    const avatarUrl = row.profile_image_url || row.user_profile_image_url || row.avatar_url || '';
+    if (avatarUrl) avatar.src = avatarUrl;
+    avatar.alt = '';
+    avatar.loading = 'lazy';
+    avatar.hidden = !avatarUrl;
     avatar.setAttribute('aria-hidden', 'true');
     const user = document.createElement('span');
     user.className = 'viewer';
@@ -86,8 +100,11 @@ function renderFollowers(rows) {
       ? 'Дата подписки недоступна'
       : `Подписан: ${followedAt.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long', day: 'numeric' })}`;
     identity.append(avatar, user);
-    main.append(identity, duration);
-    item.append(main, date);
+    main.append(identity);
+    const details = document.createElement('div');
+    details.className = 'follower-details';
+    details.append(duration, date);
+    item.append(main, details);
     return item;
   }));
 }
@@ -102,11 +119,25 @@ async function loadFollowersPage(pageIndex = 0, reset = false) {
   if (reset) {
     followerCursors = [''];
     pageIndex = 0;
+    setFollowersMessage('Ищем самых старых фолловеров…');
+    // Twitch returns followers newest first. Walk cursor pages once, then browse the
+    // discovered pages from oldest to newest.
+    for (let cursorIndex = 0; cursorIndex < 200; cursorIndex++) {
+      const scanParams = new URLSearchParams({ channelId, first: '50' });
+      const cursor = followerCursors[cursorIndex];
+      if (cursor) scanParams.set('after', cursor);
+      const scan = await request(`/followers/list?${scanParams}`);
+      if (scan.error) break;
+      const next = String(scan.pagination?.cursor || '');
+      if (!next) break;
+      followerCursors[cursorIndex + 1] = next;
+    }
   }
-  if (pageIndex < 0 || pageIndex >= followerCursors.length) return;
+  const oldestFirstPage = followerCursors.length - 1;
+  if (pageIndex < 0 || pageIndex > oldestFirstPage) return;
   followerPageIndex = pageIndex;
   const generation = ++followerLoadGeneration;
-  const cursor = followerCursors[pageIndex];
+  const cursor = followerCursors[oldestFirstPage - pageIndex];
   const params = new URLSearchParams({ channelId, first: '50' });
   if (cursor) params.set('after', cursor);
   $('previousFollowers').disabled = true;
@@ -132,15 +163,16 @@ async function loadFollowersPage(pageIndex = 0, reset = false) {
       setFollowersMessage('', Boolean(!needsConnect && result.error !== 'noconfig'));
       $('followerList').replaceChildren();
       $('previousFollowers').disabled = pageIndex === 0;
+      $('nextFollowers').disabled = pageIndex >= oldestFirstPage;
       return;
     }
     const rows = Array.isArray(result.data) ? result.data : [];
+    rows.sort((a, b) => new Date(a.followed_at).getTime() - new Date(b.followed_at).getTime());
     renderFollowers(rows);
     const nextCursor = String(result.pagination?.cursor || '');
-    if (nextCursor) followerCursors[pageIndex + 1] = nextCursor;
-    else followerCursors.length = pageIndex + 1;
+    if (nextCursor && oldestFirstPage === 0) followerCursors[1] = nextCursor;
     $('previousFollowers').disabled = pageIndex === 0;
-    $('nextFollowers').disabled = !nextCursor;
+    $('nextFollowers').disabled = pageIndex >= oldestFirstPage;
     setFollowersMessage(rows.length ? '' : 'Пока нет фолловеров.');
   } catch {
     if (generation === followerLoadGeneration) {
@@ -150,7 +182,7 @@ async function loadFollowersPage(pageIndex = 0, reset = false) {
   } finally {
     if (generation === followerLoadGeneration) {
       $('previousFollowers').disabled = pageIndex === 0;
-      $('nextFollowers').disabled = !followerCursors[pageIndex + 1];
+      $('nextFollowers').disabled = pageIndex >= followerCursors.length - 1;
     }
   }
 }
@@ -205,14 +237,20 @@ function boardRows() {
 function makePodiumSlot(row, place, metric) {
   const slot = makeEl('div', `pod-slot place-${place}`);
   const name = String(row.user || '');
-  const avatar = makeEl('span', 'pod-avatar', name.slice(0, 1).toUpperCase() || '?');
+  const avatar = makeEl('img', 'pod-avatar');
+  const avatarUrl = row.profile_image_url || row.user_profile_image_url || row.avatar_url || '';
+  if (avatarUrl) avatar.src = avatarUrl;
+  avatar.alt = '';
+  avatar.hidden = !avatarUrl;
   avatar.setAttribute('aria-hidden', 'true');
   const user = makeEl('span', 'pod-name', name);
   user.setAttribute('translate', 'no');
   const time = makeEl('span', 'pod-time', metric.format(metric.value(row)));
   const base = makeEl('span', 'pod-base', String(place));
   base.setAttribute('aria-label', `${place} место`);
-  slot.append(avatar, user, time, base);
+  const identity = makeEl('div', 'pod-identity');
+  identity.append(user, time);
+  slot.append(avatar, identity, base);
   return slot;
 }
 
@@ -220,7 +258,16 @@ function makeLeaderItem(row, place, maxValue, metric) {
   const li = makeEl('li');
   const user = makeEl('span', 'viewer', String(row.user || ''));
   user.setAttribute('translate', 'no');
-  li.append(makeEl('span', 'place', String(place)), user, makeEl('span', 'duration', metric.format(metric.value(row))));
+  const identity = makeEl('div', 'leader-identity');
+  const avatar = makeEl('img', 'leader-avatar');
+  const avatarUrl = row.profile_image_url || row.user_profile_image_url || row.avatar_url || '';
+  if (avatarUrl) avatar.src = avatarUrl;
+  avatar.alt = '';
+  avatar.hidden = !avatarUrl;
+  const details = makeEl('div', 'leader-details');
+  details.append(user, makeEl('span', 'duration', metric.format(metric.value(row))));
+  identity.append(avatar, details);
+  li.append(makeEl('span', 'place', String(place)), identity);
   const share = maxValue > 0 ? Math.max(2, Math.min(100, Math.round((metric.value(row) / maxValue) * 100))) : 0;
   li.style.setProperty('--w', `${share}%`);
   return li;
@@ -272,70 +319,6 @@ function renderBoard() {
   $('boardList').replaceChildren(...items);
 }
 
-// Уровни считаются по времени в чате за всё время (chatTime). Пороги в секундах.
-const LEVELS = [
-  { name: 'Новичок', min: 0, label: 'от первой минуты' },
-  { name: 'Свой', min: 3600, label: 'от 1 ч.' },
-  { name: 'Завсегдатай', min: 18000, label: 'от 5 ч.' },
-  { name: 'Ветеран', min: 72000, label: 'от 20 ч.' },
-  { name: 'Легенда', min: 180000, label: 'от 50 ч.' },
-];
-
-function levelIndex(sec) {
-  let index = 0;
-  LEVELS.forEach((level, i) => { if (sec >= level.min) index = i; });
-  return index;
-}
-
-function renderLevels() {
-  if (!currentData) return;
-  const rows = (Array.isArray(currentData.chatTime) ? currentData.chatTime : []).filter((row) => row && row.user);
-  const groups = LEVELS.map(() => []);
-  rows.forEach((row) => groups[levelIndex(Number(row.timeSec) || 0)].push(row));
-  const items = LEVELS.map((level, i) => {
-    const li = makeEl('li', `lvl lvl-${i + 1}`);
-    const badge = makeEl('span', 'lvl-badge', String(i + 1));
-    badge.setAttribute('aria-hidden', 'true');
-    const body = makeEl('div', 'lvl-body');
-    const names = groups[i].slice(0, 3).map((row) => String(row.user)).join(', ');
-    const more = groups[i].length > 3 ? ` +${groups[i].length - 3}` : '';
-    const who = makeEl('span', 'lvl-who', groups[i].length ? `${names}${more}` : 'пока никого');
-    who.setAttribute('translate', 'no');
-    body.append(makeEl('strong', '', level.name), makeEl('span', 'lvl-min', level.label), who);
-    li.append(badge, body, makeEl('span', 'duration', String(groups[i].length)));
-    return li;
-  }).reverse();
-  $('levelList').replaceChildren(...items);
-  renderLevelResult();
-}
-
-function renderLevelResult() {
-  const box = $('levelResult');
-  const query = $('levelSearch').value.trim().toLowerCase();
-  if (!query) { box.hidden = true; box.replaceChildren(); return; }
-  const rows = Array.isArray(currentData && currentData.chatTime) ? currentData.chatTime : [];
-  const row = rows.find((item) => String(item.user || '').toLowerCase() === query.replace(/^@/, ''));
-  box.hidden = false;
-  if (!row) {
-    box.replaceChildren(makeEl('p', 'sub', 'Этого ника нет в рейтинге. На панели показаны только самые активные зрители.'));
-    return;
-  }
-  const sec = Number(row.timeSec) || 0;
-  const i = levelIndex(sec);
-  const next = LEVELS[i + 1];
-  const head = makeEl('div', 'lvl-head');
-  const name = makeEl('strong', '', String(row.user));
-  name.setAttribute('translate', 'no');
-  head.append(makeEl('span', 'lvl-badge', String(i + 1)), name, makeEl('span', 'duration', LEVELS[i].name));
-  const bar = makeEl('div', 'lvl-bar');
-  const percent = next ? Math.max(3, Math.min(100, Math.round(((sec - LEVELS[i].min) / (next.min - LEVELS[i].min)) * 100))) : 100;
-  bar.style.setProperty('--w', `${percent}%`);
-  const hint = makeEl('p', 'sub', next
-    ? `В чате: ${formatTime(sec)} До уровня «${next.name}» осталось ${formatTime(next.min - sec)}`
-    : `В чате: ${formatTime(sec)} Это максимальный уровень.`);
-  box.replaceChildren(head, bar, hint);
-}
-
 function selectPage(page) {
   document.querySelectorAll('.tab').forEach((item) => {
     const active = item.dataset.page === page;
@@ -345,7 +328,7 @@ function selectPage(page) {
   const board = page === 'time' || page === 'messages';
   $('page-board').hidden = !board;
   $('page-followers').hidden = page !== 'followers';
-  $('page-levels').hidden = page !== 'levels';
+  $('page-settings').hidden = page !== 'settings';
   if (board) {
     boardMetric = page;
     $('boardSearch').value = '';
@@ -354,13 +337,12 @@ function selectPage(page) {
 }
 
 function render(data) {
+  const channelChanged = !currentData || currentData.chan !== data.chan;
   currentData = data;
   $('channelName').textContent = `#${data.chan}`;
   $('boardSearch').value = '';
   renderBoard();
-  renderLevels();
-
-  loadFollowersPage(0, true);
+  if (channelChanged) loadFollowersPage(0, true);
   setStatus('');
 }
 
@@ -441,7 +423,7 @@ document.querySelectorAll('#periods button').forEach((button) => button.addEvent
   renderBoard();
 }));
 $('boardSearch').addEventListener('input', renderBoard);
-$('levelSearch').addEventListener('input', renderLevelResult);
+$('themeSelect').addEventListener('change', () => applyTheme($('themeSelect').value));
 $('refreshBtn').addEventListener('click', () => load(true));
 $('connectBtn').addEventListener('click', prepareAuthorization);
 $('previousFollowers').addEventListener('click', () => loadFollowersPage(followerPageIndex - 1));
