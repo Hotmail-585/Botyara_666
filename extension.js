@@ -22,15 +22,30 @@ function setStatus(text, error = false) {
   $('status').classList.toggle('error', error);
 }
 
-function applyTheme(theme) {
+function applyTheme(theme, accent = '', remember = false) {
   const allowed = ['ember', 'twitch', 'ocean', 'light'];
   const selected = allowed.includes(theme) ? theme : 'ember';
   document.documentElement.dataset.theme = selected;
-  localStorage.setItem('extension-theme', selected);
-  const selector = $('themeSelect');
-  if (selector) selector.value = selected;
+  if (remember) localStorage.setItem('extension-theme', selected);
+  if (/^#[\da-f]{6}$/i.test(accent)) {
+    document.documentElement.style.setProperty('--accent', accent);
+    document.documentElement.style.setProperty('--accent-text', accent);
+    document.documentElement.style.setProperty('--accent-soft', `${accent}26`);
+  } else {
+    document.documentElement.style.removeProperty('--accent');
+    document.documentElement.style.removeProperty('--accent-text');
+    document.documentElement.style.removeProperty('--accent-soft');
+  }
 }
 applyTheme(localStorage.getItem('extension-theme') || 'ember');
+
+function applyBroadcasterSettings(record) {
+  if (!record?.content) return;
+  try {
+    const settings = JSON.parse(record.content);
+    applyTheme(settings.theme, settings.accent);
+  } catch { /* ignore invalid saved settings */ }
+}
 
 function twitchAvatarUrl(row, fallbackLogin = '') {
   const directUrl = row.profile_image_url || row.user_profile_image_url || row.avatar_url || '';
@@ -342,7 +357,6 @@ function selectPage(page) {
   const board = page === 'time' || page === 'messages';
   $('page-board').hidden = !board;
   $('page-followers').hidden = page !== 'followers';
-  $('page-settings').hidden = page !== 'settings';
   if (board) {
     boardMetric = page;
     $('boardSearch').value = '';
@@ -437,7 +451,6 @@ document.querySelectorAll('#periods button').forEach((button) => button.addEvent
   renderBoard();
 }));
 $('boardSearch').addEventListener('input', renderBoard);
-$('themeSelect').addEventListener('change', () => applyTheme($('themeSelect').value));
 $('refreshBtn').addEventListener('click', () => load(true));
 $('connectBtn').addEventListener('click', prepareAuthorization);
 $('previousFollowers').addEventListener('click', () => loadFollowersPage(followerPageIndex - 1));
@@ -450,6 +463,9 @@ if (oauth.has('error')) {
 } else if (oauth.has('code') && oauth.has('state')) {
   finishAuthorization(oauth.get('code'), oauth.get('state'));
 } else if (window.Twitch && window.Twitch.ext) {
+  if (window.Twitch.ext.configuration?.onChanged) {
+    window.Twitch.ext.configuration.onChanged(() => applyBroadcasterSettings(window.Twitch.ext.configuration.broadcaster));
+  }
   window.Twitch.ext.onContext(() => {
     viewerRole = String(window.Twitch.ext.viewer && window.Twitch.ext.viewer.role || 'viewer').toLowerCase();
     if (currentData) render(currentData);

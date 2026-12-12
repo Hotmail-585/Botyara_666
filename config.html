@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <title>Настройки расширения</title>
+  <link rel="stylesheet" href="extension.css?v=ember-20261212">
+  <link rel="stylesheet" href="config.css?v=ember-20261212">
+  <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+  <script type="module" src="config.js?v=ember-20261212"></script>
+</head>
+<body>
+  <main class="ext config-page">
+    <header class="ext-head">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <div class="heading-copy">
+          <p class="eyebrow">НАСТРОЙКИ КАНАЛА</p>
+          <h1>Внешний вид панели</h1>
+        </div>
+      </div>
+    </header>
+    <p class="sub">Настройки сохраняются для канала и будут видны всем зрителям.</p>
+    <form id="settingsForm">
+      <label class="setting-field" for="themeSelect">Цветовая тема
+        <select id="themeSelect">
+          <option value="ember">Ember — красная</option>
+          <option value="twitch">Twitch — фиолетовая</option>
+          <option value="ocean">Океан — синяя</option>
+          <option value="light">Светлая</option>
+        </select>
+      </label>
+      <label class="setting-field" for="accentColor">Цвет акцента
+        <span class="color-control"><input id="accentColor" type="color" value="#ff4d3d"><span>Можно выбрать свой цвет</span></span>
+      </label>
+      <div class="config-actions">
+        <button id="saveSettings" class="tab active" type="submit" disabled>Сохранить</button>
+        <button id="resetSettings" class="tab" type="button" disabled>Сбросить</button>
+      </div>
+    </form>
+    <p id="configStatus" class="status" role="status" aria-live="polite">Подключаемся к Twitch…</p>
+  </main>
+</body>
+</html>
