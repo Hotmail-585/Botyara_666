@@ -6,6 +6,8 @@ initApi([config.apiUrl, ...(config.apiUrls || [])]);
 const API_TIMEOUT_MS = 5000;
 const TWITCH_CONTEXT_TIMEOUT_MS = 10000;
 const $ = (id) => document.getElementById(id);
+const platform = new URLSearchParams(location.search).get('platform') || document.documentElement.dataset.platform;
+document.documentElement.dataset.platform = platform === 'mobile' ? 'mobile' : 'web';
 let channelId = '';
 let viewerRole = 'viewer';
 let currentData = null;
@@ -16,6 +18,7 @@ let contextTimeoutId = null;
 let followerCursors = [''];
 let followerPageIndex = 0;
 let followerLoadGeneration = 0;
+let subscriberLoadGeneration = 0;
 
 function setStatus(text, error = false) {
   $('status').textContent = text || '';
@@ -357,11 +360,13 @@ function selectPage(page) {
   const board = page === 'time' || page === 'messages';
   $('page-board').hidden = !board;
   $('page-followers').hidden = page !== 'followers';
+  $('page-subscribers').hidden = page !== 'subscribers';
   if (board) {
     boardMetric = page;
     $('boardSearch').value = '';
     renderBoard();
   }
+  if (page === 'subscribers') loadSubscribers();
 }
 
 function render(data) {
@@ -371,6 +376,7 @@ function render(data) {
   $('boardSearch').value = '';
   renderBoard();
   if (channelChanged) loadFollowersPage(0, true);
+  if (document.querySelector('.tab.active')?.dataset.page === 'subscribers') loadSubscribers();
   setStatus('');
 }
 
@@ -444,6 +450,87 @@ async function finishAuthorization(code, state) {
   else if (channelId) load(true);
 }
 
+async function loadSubscribers() {
+  if (!channelId || !currentData) return;
+  const generation = ++subscriberLoadGeneration;
+  $('subscriberCount').textContent = '…';
+  $('subscriberUpdated').textContent = '';
+  $('subscriberHelp').textContent = 'Загружаем данные Twitch…';
+  $('subscriberConnectBtn').hidden = true;
+  $('subscriberAuthLink').hidden = true;
+  const result = await request(`/subscriptions/count?channelId=${encodeURIComponent(channelId)}`);
+  if (generation !== subscriberLoadGeneration) return;
+  if (result.error) {
+    $('subscriberCount').textContent = '—';
+    const needsConnect = ['notconnected', 'revoked', 'scope'].includes(result.error);
+    $('subscriberHelp').textContent = needsConnect
+      ? result.error === 'scope'
+        ? 'Владельцу канала нужно подключить Twitch с разрешением на чтение подписок.'
+        : 'Владелец канала должен подключить Twitch, чтобы панель могла показать число подписок.'
+      : result.error === 'noconfig' || result.error === 'http_404' || result.error === 'http_501'
+        ? 'Счётчик подписок ещё не включён на сервере бота.'
+        : 'Не удалось получить число подписок. Попробуйте обновить позже.';
+    $('subscriberConnectBtn').hidden = !(needsConnect && viewerRole === 'broadcaster');
+    return;
+  }
+  const count = Number(result.total ?? result.count);
+  if (!Number.isFinite(count) || count < 0) {
+    $('subscriberCount').textContent = '—';
+    $('subscriberHelp').textContent = 'Сервер вернул некорректный счётчик подписок.';
+    return;
+  }
+  $('subscriberCount').textContent = formatCount(count);
+  $('subscriberHelp').textContent = '';
+  if (result.updatedAt) {
+    const updated = new Date(result.updatedAt);
+    if (!Number.isNaN(updated.getTime())) {
+      $('subscriberUpdated').textContent = `Обновлено: ${updated.toLocaleString('ru-RU')}`;
+    }
+  }
+}
+
+async function prepareSubscriptionAuthorization() {
+  if (!currentData || viewerRole !== 'broadcaster') return;
+  $('subscriberHelp').textContent = 'Готовим подключение Twitch…';
+  const result = await request('/subscriptions/auth/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ channel: currentData.chan }),
+  });
+  if (result.url) {
+    $('subscriberAuthLink').href = result.url;
+    $('subscriberAuthLink').hidden = false;
+    $('subscriberConnectBtn').hidden = true;
+    $('subscriberHelp').textContent = 'Откройте ссылку от имени владельца канала и разрешите чтение числа подписок.';
+    return;
+  }
+  $('subscriberHelp').textContent = result.error === 'noconfig'
+    ? 'Подключение счётчика ещё не настроено на сервере бота.'
+    : 'Не удалось начать подключение. Попробуйте позже.';
+}
+
+async function finishSubscriptionAuthorization(code, state) {
+  $('subscriberCount').textContent = '—';
+  $('subscriberHelp').textContent = 'Проверяем разрешение Twitch…';
+  const result = await request('/subscriptions/auth/complete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, state }),
+  });
+  history.replaceState(null, '', location.pathname);
+  if (!result.chan) {
+    $('subscriberHelp').textContent = result.error === 'wrong_channel'
+      ? 'Подключите Twitch аккаунтом владельца этого канала.'
+      : result.error === 'missing_scope'
+        ? 'Не выдано разрешение на чтение подписок. Начните подключение ещё раз.'
+        : 'Не удалось подключить Twitch. Попробуйте начать заново на странице расширения.';
+    return;
+  }
+  $('subscriberHelp').textContent = 'Twitch подключён. Загружаем число подписок…';
+  if (currentData && currentData.chan === result.chan) loadSubscribers();
+  else if (channelId) load(true);
+}
+
 document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => selectPage(tab.dataset.page)));
 document.querySelectorAll('#periods button').forEach((button) => button.addEventListener('click', () => {
   if (button.disabled) return;
@@ -453,11 +540,17 @@ document.querySelectorAll('#periods button').forEach((button) => button.addEvent
 $('boardSearch').addEventListener('input', renderBoard);
 $('refreshBtn').addEventListener('click', () => load(true));
 $('connectBtn').addEventListener('click', prepareAuthorization);
+$('subscriberConnectBtn').addEventListener('click', prepareSubscriptionAuthorization);
 $('previousFollowers').addEventListener('click', () => loadFollowersPage(followerPageIndex - 1));
 $('nextFollowers').addEventListener('click', () => loadFollowersPage(followerPageIndex + 1));
 
 const oauth = new URLSearchParams(location.search);
-if (oauth.has('error')) {
+if (oauth.get('subscriptionAuth') === '1' && oauth.has('error')) {
+  history.replaceState(null, '', location.pathname);
+  $('subscriberHelp').textContent = 'Подключение Twitch отменено. Его можно начать снова со страницы канала.';
+} else if (oauth.get('subscriptionAuth') === '1' && oauth.has('code') && oauth.has('state')) {
+  finishSubscriptionAuthorization(oauth.get('code'), oauth.get('state'));
+} else if (oauth.has('error')) {
   history.replaceState(null, '', location.pathname);
   setStatus('Подключение Twitch отменено. Его можно начать снова со страницы канала.', true);
 } else if (oauth.has('code') && oauth.has('state')) {

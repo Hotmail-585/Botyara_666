@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru" data-platform="mobile">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <title>Статистика канала — мобильная версия</title>
+  <link rel="stylesheet" href="extension.css?v=mobile-subscribers-20261212">
+  <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+  <script type="module" src="extension.js?v=mobile-subscribers-20261212"></script>
+</head>
+<body>
+  <main class="ext">
+    <header class="ext-head">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none">
+            <path d="m12 2 2.4 6.1L21 10.5l-6.6 2.4L12 19l-2.4-6.1L3 10.5l6.6-2.4L12 2Z" />
+            <path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z" />
+          </svg>
+        </span>
+        <div class="heading-copy">
+          <p class="eyebrow">СТАТИСТИКА КАНАЛА</p>
+          <h1 id="channelName">Загрузка канала…</h1>
+        </div>
+      </div>
+      <button id="refreshBtn" type="button" aria-label="Обновить">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M20 7v5h-5M4 17v-5h5" />
+          <path d="M6.1 9a6.5 6.5 0 0 1 11-2L20 12M4 12l2.9 5a6.5 6.5 0 0 0 11-2" />
+        </svg>
+      </button>
+    </header>
+    <nav class="tabs" aria-label="Разделы расширения">
+      <button class="tab active" type="button" data-page="time" aria-selected="true">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 7v5l3 2" /></svg>
+        <span>Время</span>
+      </button>
+      <button class="tab" type="button" data-page="messages" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H11l-5 4v-4.1A2.5 2.5 0 0 1 4 13.5v-8Z" /><path d="M8 8h8M8 12h5" /></svg>
+        <span>Сообщения</span>
+      </button>
+      <button class="tab" type="button" data-page="followers" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM16 4.2a4 4 0 0 1 0 7.6M17 15h.5a3.5 3.5 0 0 1 3.5 3.5V20" /></svg>
+        <span>Фолловеры</span>
+      </button>
+      <button class="tab" type="button" data-page="subscribers" aria-selected="false">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5 14.6 8.8 20.5 9.7l-4.25 4.15 1 5.85L12 16.9l-5.25 2.8 1-5.85L3.5 9.7l5.9-.9L12 3.5Z" /></svg>
+        <span>Подписки</span>
+      </button>
+    </nav>
+    <p id="status" class="status" role="status" aria-live="polite">Запускаем панель…</p>
+
+    <section id="page-board" class="page">
+      <div class="section-heading">
+        <div>
+          <p id="boardKicker" class="section-kicker">АКТИВНОСТЬ СООБЩЕСТВА</p>
+          <h2 id="boardTitle">Больше всего времени в чате</h2>
+        </div>
+        <span class="section-mark" aria-hidden="true">✦</span>
+      </div>
+      <p id="boardSub" class="sub">Время считается, пока канал в эфире и зритель активен в чате.</p>
+      <nav id="periods" class="periods" aria-label="Период">
+        <button type="button" data-period="week">Неделя</button>
+        <button type="button" data-period="month">Месяц</button>
+        <button type="button" data-period="all" class="active">Всё время</button>
+      </nav>
+      <div id="boardSummary" class="summary" hidden>
+        <div class="stat"><span id="statCountLabel" class="stat-label">Зрителей</span><strong id="statCount">0</strong></div>
+        <div class="stat"><span id="statTotalLabel" class="stat-label">Время топа</span><strong id="statTotal">—</strong></div>
+        <div class="stat"><span class="stat-label">Лидер</span><strong id="statLeader" translate="no">—</strong></div>
+      </div>
+      <div id="podium" class="podium" role="group" aria-label="Тройка лидеров"></div>
+      <label id="boardSearchWrap" class="search" hidden>
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM20 20l-4-4" /></svg>
+        <input id="boardSearch" type="search" placeholder="Найти зрителя" autocomplete="off" maxlength="40" aria-label="Найти зрителя в рейтинге">
+      </label>
+      <ol id="boardList" class="leaders"></ol>
+    </section>
+
+    <section id="page-followers" class="page" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">СООБЩЕСТВО</p>
+          <h2>Первые фолловеры</h2>
+        </div>
+        <span class="latest-tag">СТАРЫЕ</span>
+      </div>
+      <p id="followHelp" class="sub"></p>
+      <button id="connectBtn" class="auth-link" type="button" hidden>Подключить Twitch</button>
+      <a id="authLink" class="auth-link" hidden target="_blank" rel="noopener noreferrer">Продолжить подключение Twitch</a>
+      <ol id="followerList" class="followers" aria-label="Фолловеры от самых старых"></ol>
+      <p id="followersStatus" class="sub" role="status" aria-live="polite"></p>
+      <nav class="pagination" aria-label="Страницы списка фолловеров">
+        <button id="previousFollowers" type="button" disabled>Назад</button>
+        <span id="followerPage">Страница 1</span>
+        <button id="nextFollowers" type="button" disabled>Вперёд</button>
+      </nav>
+    </section>
+
+    <section id="page-subscribers" class="page" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="section-kicker">ПОДДЕРЖКА КАНАЛА</p>
+          <h2>Платные подписки</h2>
+        </div>
+        <span class="section-mark" aria-hidden="true">★</span>
+      </div>
+      <p class="sub">Количество активных подписок на канал по данным Twitch.</p>
+      <div class="subscriber-card" aria-live="polite">
+        <span class="subscriber-label">Активных подписок</span>
+        <strong id="subscriberCount">—</strong>
+        <span id="subscriberUpdated" class="subscriber-updated"></span>
+      </div>
+      <p id="subscriberHelp" class="sub" role="status" aria-live="polite"></p>
+      <button id="subscriberConnectBtn" class="auth-link" type="button" hidden>Подключить Twitch</button>
+      <a id="subscriberAuthLink" class="auth-link" hidden target="_blank" rel="noopener noreferrer">Продолжить подключение Twitch</a>
+    </section>
+
+    <footer><span class="footer-dot" aria-hidden="true"></span>Время чата — приблизительная оценка, учёт начинается после установки обновления.</footer>
+  </main>
+</body>
+</html>

@@ -173,6 +173,20 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.3; letter-spac
   letter-spacing: .08em;
 }
 .sub { margin: 0; color: var(--muted); font-size: 12px; }
+.subscriber-card {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  margin-top: 16px;
+  padding: 22px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--accent-soft), var(--surface) 68%);
+}
+.subscriber-label { color: var(--muted); font-size: 12px; }
+.subscriber-card strong { color: var(--accent-text); font-size: clamp(32px, 12vw, 48px); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.subscriber-updated { min-height: 16px; color: var(--muted); font-size: 10px; }
+#subscriberHelp { margin-top: 10px; }
 
 .leaders, .followers { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
 .leaders li {
@@ -426,6 +440,40 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent-text); o
   .tab { padding: 6px 1px; font-size: 10.5px; }
   .follower-main { align-items: flex-start; flex-direction: column; }
   .follower-date, .follower-details { padding-left: 0; }
+}
+
+/* Twitch mobile uses the same viewer page with ?platform=mobile. */
+:root[data-platform="mobile"] .ext {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+}
+:root[data-platform="mobile"] .tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+:root[data-platform="mobile"] .tab {
+  min-height: 46px;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  text-align: left;
+}
+:root[data-platform="mobile"] .tab svg { width: 20px; height: 20px; flex-basis: 20px; }
+:root[data-platform="mobile"] .summary { gap: 5px; }
+:root[data-platform="mobile"] .stat { padding: 8px 7px; }
+:root[data-platform="mobile"] .stat strong { font-size: 12px; }
+:root[data-platform="mobile"] .follower-main { align-items: flex-start; flex-direction: column; }
+:root[data-platform="mobile"] .follower-date,
+:root[data-platform="mobile"] .follower-details { padding-left: 0; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  :root[data-platform="mobile"] .tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :root[data-platform="mobile"] .tab { justify-content: center; padding-inline: 5px; font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
