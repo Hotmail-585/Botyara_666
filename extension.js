@@ -146,29 +146,35 @@ function setFollowersMessage(message, error = false) {
 
 async function loadFollowersPage(pageIndex = 0, reset = false) {
   if (!currentData || !channelId) return;
+  const requestedChannelId = channelId;
+  let scanGeneration = followerLoadGeneration;
   if (reset) {
+    scanGeneration = ++followerLoadGeneration;
     followerCursors = [''];
     pageIndex = 0;
     setFollowersMessage('Ищем самых старых фолловеров…');
     // Twitch returns followers newest first. Walk cursor pages once, then browse the
     // discovered pages from oldest to newest.
     for (let cursorIndex = 0; cursorIndex < 200; cursorIndex++) {
-      const scanParams = new URLSearchParams({ channelId, first: '50' });
+      if (scanGeneration !== followerLoadGeneration || channelId !== requestedChannelId || !currentData) return;
+      const scanParams = new URLSearchParams({ channelId: requestedChannelId, first: '50' });
       const cursor = followerCursors[cursorIndex];
       if (cursor) scanParams.set('after', cursor);
       const scan = await request(`/followers/list?${scanParams}`);
+      if (scanGeneration !== followerLoadGeneration || channelId !== requestedChannelId || !currentData) return;
       if (scan.error) break;
       const next = String(scan.pagination?.cursor || '');
       if (!next) break;
       followerCursors[cursorIndex + 1] = next;
     }
   }
+  if (channelId !== requestedChannelId || !currentData) return;
   const oldestFirstPage = followerCursors.length - 1;
   if (pageIndex < 0 || pageIndex > oldestFirstPage) return;
   followerPageIndex = pageIndex;
   const generation = ++followerLoadGeneration;
   const cursor = followerCursors[oldestFirstPage - pageIndex];
-  const params = new URLSearchParams({ channelId, first: '50' });
+  const params = new URLSearchParams({ channelId: requestedChannelId, first: '50' });
   if (cursor) params.set('after', cursor);
   $('previousFollowers').disabled = true;
   $('nextFollowers').disabled = true;
@@ -179,7 +185,7 @@ async function loadFollowersPage(pageIndex = 0, reset = false) {
   $('authLink').hidden = true;
   try {
     const result = await request(`/followers/list?${params}`);
-    if (generation !== followerLoadGeneration) return;
+    if (generation !== followerLoadGeneration || channelId !== requestedChannelId) return;
     if (result.error) {
       const needsConnect = ['notconnected', 'revoked', 'scope'].includes(result.error);
       $('followHelp').textContent = needsConnect
@@ -205,12 +211,12 @@ async function loadFollowersPage(pageIndex = 0, reset = false) {
     $('nextFollowers').disabled = pageIndex >= oldestFirstPage;
     setFollowersMessage(rows.length ? '' : 'Пока нет фолловеров.');
   } catch {
-    if (generation === followerLoadGeneration) {
+    if (generation === followerLoadGeneration && channelId === requestedChannelId) {
       $('followerList').replaceChildren();
       setFollowersMessage('Не удалось загрузить список фолловеров. Проверьте подключение и попробуйте ещё раз.', true);
     }
   } finally {
-    if (generation === followerLoadGeneration) {
+    if (generation === followerLoadGeneration && channelId === requestedChannelId) {
       $('previousFollowers').disabled = pageIndex === 0;
       $('nextFollowers').disabled = pageIndex >= followerCursors.length - 1;
     }
@@ -576,6 +582,7 @@ if (oauth.get('subscriptionAuth') === '1' && oauth.has('error')) {
     if (channelChanged) {
       currentData = null;
       followerLoadGeneration++;
+      subscriberLoadGeneration++;
       lastAttemptedChannelId = '';
       loadingChannelId = '';
       loadGeneration++;
