@@ -1414,12 +1414,12 @@ function renderKpis() {
   const bad = alerts.filter((a) => a.level !== 'info').length;
 
   box.append(
-    kpi('Бот', online ? 'онлайн' : 'не отвечает', online && Number.isFinite(st.startedAt) ? formatDuration(now - st.startedAt) : '', online ? 'ok' : 'bad'),
-    kpi('Twitch', tw.connected ? 'подключён' : 'нет связи', '', tw.connected ? 'ok' : 'bad'),
-    kpi('Каналы', `${c.total ?? 0}${lim.maxChannels ? ' / ' + lim.maxChannels : ''}`, `${c.enabled ?? 0} активны · ${c.blocked ?? 0} блок`, '', lim.maxChannels ? (c.total || 0) / lim.maxChannels : null),
-    kpi('Сообщения', msgs.toLocaleString('ru-RU'), `!rank: ${ranks.toLocaleString('ru-RU')}`),
-    kpi('HenrikDev', `${h.requestsHour ?? 0} / ч`, `ошибок: ${h.errorsHour ?? 0}`, (h.errorsHour || 0) > 5 ? 'warn' : '', Number.isFinite(h.remaining) && Number.isFinite(h.limit) && h.limit ? h.remaining / h.limit : null),
-    kpi('Оповещения', String(bad), bad ? 'есть проблемы' : '', bad ? 'warn' : 'ok'),
+    kpi('Бот', online ? 'онлайн' : 'не отвечает', online && Number.isFinite(st.startedAt) ? 'без перезапуска ' + formatDuration(now - st.startedAt) : (Number.isFinite(st.heartbeatAt) ? 'сигнал ' + formatAgo(now - st.heartbeatAt) : ''), online ? 'ok' : 'bad'),
+    kpi('Twitch', tw.connected ? 'подключён' : 'нет связи', Number.isFinite(tw.lastDisconnectAt) ? 'разрыв ' + formatAgo(now - tw.lastDisconnectAt) : 'разрывов не было', tw.connected ? 'ok' : 'bad'),
+    kpi('Каналы', `${c.total ?? 0}${lim.maxChannels ? ' / ' + lim.maxChannels : ''}`, `работают ${c.enabled ?? 0} · блок ${c.blocked ?? 0}`, '', lim.maxChannels ? (c.total || 0) / lim.maxChannels : null),
+    kpi('Сообщений в чатах', msgs.toLocaleString('ru-RU'), `команд !rank: ${ranks.toLocaleString('ru-RU')}`),
+    kpi('HenrikDev', `${h.requestsHour ?? 0} / час`, `ошибок за час ${h.errorsHour ?? 0} · за сутки ${h.requestsDay ?? 0} запросов`, (h.errorsHour || 0) > 5 ? 'warn' : '', Number.isFinite(h.remaining) && Number.isFinite(h.limit) && h.limit ? h.remaining / h.limit : null),
+    kpi('Оповещения', String(bad), bad ? 'требуют внимания' : 'всё спокойно', bad ? 'warn' : 'ok'),
   );
   const alertCount = $('admAlertN');
   if (alertCount) {
@@ -1462,39 +1462,77 @@ function renderBotState() {
   if (online) setState('ok', 'Бот онлайн');
   else setState('bad', 'Бот не отвечает: последний сигнал ' + (Number.isFinite(st.heartbeatAt) ? formatAgo(now - st.heartbeatAt) : 'неизвестно когда'));
 
-  kvRow(grid, 'Аптайм', online && Number.isFinite(st.startedAt) ? formatDuration(now - st.startedAt) : '—');
+  kvRow(grid, 'Работает без перезапуска', online && Number.isFinite(st.startedAt) ? formatDuration(now - st.startedAt) : '—');
+
+  const tw = st.twitch || {};
+  let twText = tw.connected ? 'Подключён' : 'Нет соединения';
+  if (Number.isFinite(tw.lastDisconnectAt)) {
+    twText += ` (последний разрыв ${formatAgo(now - tw.lastDisconnectAt)}${tw.lastDisconnectReason ? ': ' + tw.lastDisconnectReason : ''})`;
+  }
+  kvRow(grid, 'Twitch', twText);
 
   // Модерация через Twitch API: нужна фильтрам чата и таймауту рулетки
   const mod = st.moderation;
   if (mod && typeof mod === 'object') {
     const missing = mod.missing ? Object.values(mod.missing) : [];
-    const modText = mod.ready ? 'работает' : mod.error ? 'ошибка' : missing.length ? 'нет прав' : 'не проверена';
-    kvRow(grid, 'Модерация', modText);
+    let modText;
+    if (mod.ready) modText = `работает (токен аккаунта ${mod.login || 'бота'})`;
+    else if (mod.error) modText = `недоступна: ${mod.error}`;
+    else if (missing.length) modText = `недоступна: у токена бота нет прав ${missing.join(', ')}`;
+    else modText = 'недоступна: токен ещё не проверен';
+    kvRow(grid, 'Модерация чата (фильтры)', modText);
   } else {
-    kvRow(grid, 'Модерация', 'нет данных');
+    kvRow(grid, 'Модерация чата (фильтры)', 'нет данных (обновите bot.js и перезапустите бота)');
   }
 
   const chat = st.chat;
   if (chat && typeof chat === 'object') {
-    kvRow(grid, 'Чат API', chat.viaApi
-      ? `${chat.sent ?? 0} отправлено · ${chat.fallback ?? 0} через IRC`
-      : `IRC · ${chat.problem || 'API недоступен'}`);
+    kvRow(grid, 'Сообщения бота (значок «бот»)', chat.viaApi
+      ? `через Twitch API · отправлено: ${chat.sent ?? 0}, через IRC вместо API: ${chat.fallback ?? 0}`
+      : `через IRC, без значка: ${chat.problem || 'причина неизвестна'}`);
   }
 
   const pr = st.predictions;
   if (pr && typeof pr === 'object') {
-    kvRow(grid, 'Предсказания', pr.configured ? `${pr.linked ?? 0} подключено · ${pr.active ?? 0} активно` : 'не настроены');
+    kvRow(grid, 'Предсказания Twitch', pr.configured
+      ? `доступны · подключено каналов: ${pr.linked ?? 0} · идут сейчас: ${pr.active ?? 0}`
+      : 'не настроены: в .env бота нет TWITCH_CLIENT_SECRET');
   } else {
-    kvRow(grid, 'Предсказания', 'нет данных');
+    kvRow(grid, 'Предсказания Twitch', 'нет данных (обновите bot.js и перезапустите бота)');
   }
 
-  const partialErrors = Object.entries(A.errors).filter(([key]) => key !== 'status' && key !== 'clipperOpen');
+  const c = st.channels || {};
+  const lim = st.limits || {};
+  kvRow(grid, 'Каналы', `${c.total ?? 0} из ${lim.maxChannels ?? '?'} · включено ${c.enabled ?? 0} · заблокировано ${c.blocked ?? 0}`);
+
+  const h = st.henrik || {};
+  kvRow(grid, 'HenrikDev: запросов', `за час ${h.requestsHour ?? 0}, за сутки ${h.requestsDay ?? 0}`);
+  kvRow(grid, 'HenrikDev: ошибок', `за час ${h.errorsHour ?? 0}, за сутки ${h.errorsDay ?? 0} (ответов 429 за сутки: ${h.rateLimitedDay ?? 0})`);
+
+  if (Number.isFinite(h.remaining) && Number.isFinite(h.limit)) {
+    const expired = Number.isFinite(h.resetAt) && now > h.resetAt;
+    const ago = Number.isFinite(h.observedAt) ? formatAgo(now - h.observedAt) : '';
+    const text = expired
+      ? `окно уже сбросилось, доступно до ${h.limit} запросов (по последнему ответу, ${ago}, оставалось ${h.remaining})`
+      : `осталось ${h.remaining} из ${h.limit}${Number.isFinite(h.resetAt) ? `, сброс через ${Math.max(0, Math.ceil((h.resetAt - now) / 1000))} с` : ''} (по последнему ответу, ${ago})`;
+    kvRow(grid, 'HenrikDev: лимит запросов', text);
+  } else {
+    kvRow(grid, 'HenrikDev: лимит запросов', 'пока нет данных (появятся после первого запроса !rank)');
+  }
+
+  let last = '—';
+  if (h.lastStatus) last = `HTTP ${h.lastStatus}`;
+  if (Number.isFinite(h.lastOkAt)) last += `, последний успешный ответ ${formatAgo(now - h.lastOkAt)}`;
+  kvRow(grid, 'HenrikDev: последний ответ', last);
+  if (h.lastError && Number.isFinite(h.lastErrorAt)) kvRow(grid, 'HenrikDev: последняя ошибка', `${h.lastError} (${formatAgo(now - h.lastErrorAt)})`);
+
+  const partialErrors = Object.entries(A.errors).filter(([key]) => key !== 'status');
   if (partialErrors.length) {
-    const labels = partialErrors.map(([key]) => {
+    const labels = partialErrors.map(([key, code]) => {
       const source = ADMIN_SOURCES.find(([, sourceKey]) => sourceKey === key);
-      return source ? source[0] : key;
+      return `${source ? source[0] : key} (${code})`;
     });
-    setState('warn', `Нет данных: ${labels.join(', ')}`);
+    setState('warn', `Часть данных недоступна: ${labels.join(', ')}. Остальные данные показаны.`);
   }
 }
 
