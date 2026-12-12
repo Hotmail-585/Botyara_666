@@ -259,3 +259,10 @@ svg.chart .bar { fill: var(--accent); filter: drop-shadow(0 0 4px rgba(255, 45, 
 
 /* Код обновления в «Что нового» */
 .rel h3.relcode { font: 800 1rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; color: var(--accent-ink, #ff7b82); margin: 2px 0 8px; }
+
+/* Card finish for the dashboard. */
+.card {
+  border-color: rgba(255, 255, 255, .09);
+  background: linear-gradient(145deg, rgba(255, 255, 255, .025), transparent 58%), var(--panel);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .025);
+}
