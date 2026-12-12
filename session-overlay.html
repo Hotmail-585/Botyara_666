@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Итог матча</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; background: transparent; color: #fff; font: 600 18px/1.35 Arial, sans-serif; }
+    body { display: grid; place-items: center; }
+    #card { width: min(760px, 94vw); padding: 28px 34px; border: 1px solid rgba(255,73,82,.65); border-radius: 22px; background: linear-gradient(135deg, rgba(20,12,16,.96), rgba(8,9,13,.94)); box-shadow: 0 16px 70px rgba(0,0,0,.45), 0 0 36px rgba(255,55,67,.16); opacity: 0; transform: translateY(18px) scale(.98); transition: opacity .55s ease, transform .55s ease; }
+    #card.show { opacity: 1; transform: translateY(0) scale(1); }
+    .eyebrow { color: #ff626b; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 8px 0 20px; font-size: clamp(26px, 5vw, 42px); }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .item { padding: 12px 14px; border: 1px solid rgba(255,255,255,.1); border-radius: 14px; background: rgba(255,255,255,.045); }
+    .label { display: block; color: #aaa7af; font-size: 12px; margin-bottom: 5px; }
+    .value { font-size: clamp(17px, 3vw, 23px); }
+    #date { margin-top: 16px; color: #8d8992; font-size: 12px; }
+    #empty { color: #aaa7af; font-weight: 400; }
+    @media (max-width: 520px) { #card { padding: 20px; } .grid { grid-template-columns: repeat(2, 1fr); } }
+  </style>
+</head>
+<body>
+  <main id="card" aria-live="polite">
+    <div class="eyebrow">Сессия завершена</div>
+    <h1 id="title">Итоги появятся после стрима</h1>
+    <div class="grid" id="grid" hidden>
+      <div class="item"><span class="label">Матчи</span><span class="value" id="matches">—</span></div>
+      <div class="item"><span class="label">Результат</span><span class="value" id="wl">—</span></div>
+      <div class="item"><span class="label">Рейтинг</span><span class="value" id="rr">—</span></div>
+      <div class="item"><span class="label">Лучший агент</span><span class="value" id="agent">—</span></div>
+    </div>
+    <div id="date"></div>
+  </main>
+  <script type="module">
+    import { config } from './config.js';
+    const channel = new URLSearchParams(location.search).get('c')?.toLowerCase() || '';
+    const card = document.getElementById('card');
+    const endpoints = [config.apiUrl, ...(config.apiUrls || [])].filter(Boolean);
+    let activeId = '';
+    if (!/^[a-z0-9_]{3,25}$/.test(channel)) document.getElementById('title').textContent = 'Укажите канал в адресе оверлея';
+    card.classList.add('show');
+    async function refresh() {
+      if (!/^[a-z0-9_]{3,25}$/.test(channel)) return;
+      for (const endpoint of endpoints) {
+        try {
+          const response = await fetch(`${endpoint.replace(/\/+$/, '')}/session-summary?c=${encodeURIComponent(channel)}`, { cache: 'no-store' });
+          if (!response.ok) continue;
+          const data = await response.json();
+          if (!data || !data.id || data.id === activeId) return;
+          activeId = data.id;
+          document.getElementById('title').textContent = `Итог стрима · ${channel}`;
+          document.getElementById('matches').textContent = String((data.wins || 0) + (data.losses || 0) + (data.draws || 0));
+          document.getElementById('wl').textContent = `${data.wins || 0}W / ${data.losses || 0}L`;
+          document.getElementById('rr').textContent = `${data.rr > 0 ? '+' : ''}${data.rr || 0} RR`;
+          document.getElementById('agent').textContent = data.bestAgent || '—';
+          document.getElementById('date').textContent = data.endedAt ? new Date(data.endedAt).toLocaleString('ru-RU') : '';
+          document.getElementById('grid').hidden = false;
+          card.classList.remove('show');
+          requestAnimationFrame(() => card.classList.add('show'));
+          return;
+        } catch { /* пробуем резервный адрес */ }
+      }
+    }
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>

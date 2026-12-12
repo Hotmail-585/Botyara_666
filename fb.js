@@ -189,6 +189,26 @@ export function startConnection() { connect(); }
 export function apiBase() { return apiUrl; }
 export function apiBases() { return bases.slice(); }
 
+// Одноразово передаёт WizeBot API key серверу бота; ключ не попадает в localStorage.
+export async function importWizeBotStats(apiKey) {
+  if (!session || !session.session) throw apiError('unauthorized', 'Сначала войдите через Twitch');
+  let lastError = null;
+  for (const base of [apiUrl, ...bases.filter((b) => b !== apiUrl)]) {
+    try {
+      const res = await fetch(`${base}/stats/import-wizebot`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session: session.session, apiKey: String(apiKey || '').trim() }),
+      });
+      let data = null;
+      try { data = await res.json(); } catch { /* ответ не JSON */ }
+      if (!res.ok) throw apiError((data && data.error) || `http_${res.status}`, 'Не удалось перенести статистику WizeBot');
+      if (base !== apiUrl && state !== 'open') { apiUrl = base; rememberBase(base); }
+      return data;
+    } catch (e) { lastError = e; if (e && e.code) throw e; }
+  }
+  throw lastError || apiError('unavailable', 'Нет связи с сервером бота');
+}
+
 export function currentSession() { return session ? { uid: session.uid, login: session.login } : null; }
 
 export function onSessionChange(fn) { authListeners.add(fn); return () => authListeners.delete(fn); }

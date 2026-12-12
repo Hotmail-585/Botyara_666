@@ -1,7 +1,8 @@
 // Кабинет Twitch-бота. Чистый JS-модуль, без сборки. Данные приходят с сервера бота (fb.js), Firebase не используется.
 import {
-  initApi, ref, onValue, set, update, runTransaction, serverTimestamp,
+  initApi, ref, onValue, get, set, update, runTransaction, serverTimestamp,
   loginWithTwitch, currentSession, logoutSession, onSessionChange, getPublicConfig, apiBases,
+  importWizeBotStats,
 } from './fb.js';
 
 import { getLang, setLang, locale } from './i18n.js';
@@ -1078,6 +1079,54 @@ function renderChatStats() {
   $('chatTopTotal').textContent = total ? `(всего зрителей в списке: ${total})` : '';
   $('chatTopEmpty').textContent = 'Пока нет данных: статистика копится с момента, как бот обновлён и в чате появились сообщения.';
   $('chatTopEmpty').hidden = total > 0;
+  renderWizeBotStats(d.wizebot);
+}
+
+function renderWizeBotStats(data) {
+  const box = $('wizebotImported');
+  if (!box) return;
+  box.replaceChildren();
+  if (!data) { box.textContent = 'Импортированные данные WizeBot пока не загружены.'; return; }
+  const labels = [
+    ['Сообщения · всё время', data.messages?.global], ['Сообщения · месяц', data.messages?.month], ['Сообщения · неделя', data.messages?.week],
+    ['Время просмотра · всё время', data.uptime?.global], ['Время просмотра · месяц', data.uptime?.month], ['Время просмотра · неделя', data.uptime?.week],
+    ['Валюта', data.currency], ['Ранг', data.ranks], ['Уровень', data.levels],
+  ];
+  for (const [title, rows] of labels) {
+    const entries = Object.entries(rows || {}).sort((a, b) => Number(b[1]) - Number(a[1])).slice(0, 5);
+    const section = el('div', { class: 'wizebot-rank' }, [el('h3', { text: title })]);
+    if (!entries.length) section.append(el('p', { class: 'muted small', text: 'Нет записей' }));
+    for (const [nick, value] of entries) section.append(el('div', { class: 'wizebot-row' }, [
+      el('span', { text: nick }), el('strong', { text: title.startsWith('Время') ? formatDuration(Number(value) || 0) : String(value) }),
+    ]));
+    box.append(section);
+  }
+  const date = Number(data.importedAt);
+  if (date) box.prepend(el('p', { class: 'muted small', text: `Последний импорт: ${new Date(date).toLocaleString('ru-RU')}. WizeBot отдаёт до ${data.limit || 100} записей в каждом рейтинге.` }));
+}
+
+async function submitWizeBotImport(event) {
+  event.preventDefault();
+  const input = $('wizebotApiKey');
+  const button = $('wizebotImportButton');
+  const status = $('wizebotImportStatus');
+  const apiKey = input.value.trim();
+  if (!apiKey) { status.textContent = 'Введите API-ключ WizeBot.'; return; }
+  input.value = '';
+  button.disabled = true;
+  status.textContent = 'Загружаю рейтинги WizeBot…';
+  try {
+    const result = await importWizeBotStats(apiKey);
+    status.textContent = `Импорт завершён. Сообщения: ${result.counts.messages.join('/')}, время просмотра: ${result.counts.uptime.join('/')}, валюта: ${result.counts.currency}, ранги: ${result.counts.ranks}, уровни: ${result.counts.levels}.`;
+    const nick = S?.active;
+    if (nick) {
+      const snap = await get(ref(db, `stats/${nick}`));
+      S.statsData = snap.val() || {};
+      renderChatStats();
+    }
+  } catch (error) {
+    status.textContent = error?.code === 'unauthorized' ? 'Войдите в кабинет через Twitch и повторите импорт.' : 'Не удалось импортировать. Проверьте API-ключ WizeBot и попробуйте ещё раз.';
+  } finally { button.disabled = false; }
 }
 
 function onStatMode(mode) {
@@ -1803,6 +1852,12 @@ function renderDashboard() {
   $('gamesLabel').textContent = ch.games ? 'Включены' : 'Выключены';
   $('rouletteToggle').checked = ch.roulette;
   $('rouletteLabel').textContent = ch.roulette ? 'Включена' : 'Выключена';
+  $('personalitySelect').value = ch.personality || 'meme';
+  $('personalitySelect').disabled = !canManage();
+  $('autoPredToggle').checked = ch.autoPred;
+  $('autoPredLabel').textContent = ch.autoPred ? 'Включено' : 'Выключено';
+  $('autoPredToggle').disabled = !canManage() || !ch.name || !ch.tag;
+  $('matchOverlayLink').href = `session-overlay.html?c=${encodeURIComponent(S.active)}`;
 
   renderModHint();
   renderAccounts(ch);
@@ -2065,6 +2120,20 @@ async function onRouletteChange() {
   const box = $('rouletteToggle');
   box.disabled = true;
   await save(() => update(channelRef(), { roulette: box.checked }), box.checked ? 'Рулетка включена' : 'Рулетка выключена');
+  box.disabled = false;
+}
+
+async function onAutoPredChange() {
+  const box = $('autoPredToggle');
+  box.disabled = true;
+  await save(() => update(channelRef(), { autoPred: box.checked }), box.checked ? 'Автоматика матчей включена' : 'Автоматика матчей выключена', PERM_HINT);
+  box.disabled = false;
+}
+
+async function onPersonalityChange() {
+  const box = $('personalitySelect');
+  box.disabled = true;
+  await save(() => update(channelRef(), { personality: box.value }), 'Характер бота обновлён', PERM_HINT);
   box.disabled = false;
 }
 
@@ -2737,6 +2806,7 @@ function bindUi() {
   bindIfPresent('ovTopMore', 'click', () => onNavClick('points'));
   bindIfPresent('statMode24', 'click', () => onStatMode('24h'));
   bindIfPresent('statMode14', 'click', () => onStatMode('14d'));
+  bindIfPresent('wizebotImportForm', 'submit', submitWizeBotImport);
   buildFilterForm();
 
   $('loginBtn').addEventListener('click', startLogin);
@@ -2774,6 +2844,8 @@ function bindUi() {
   $('predConnect').addEventListener('click', startPredConnect);
   $('predDisconnect').addEventListener('click', onPredDisconnect);
   $('rouletteToggle').addEventListener('change', onRouletteChange);
+  bindIfPresent('autoPredToggle', 'change', onAutoPredChange);
+  bindIfPresent('personalitySelect', 'change', onPersonalityChange);
   bindIfPresent('shopForm', 'submit', onShopSubmit);
   bindIfPresent('shopCancel', 'click', resetShopForm);
 

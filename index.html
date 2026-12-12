@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=admin-permission-diagnostics-20261212"></script>
+  <script type="module" src="app.js?v=match-automation-personality-20261212"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -247,6 +247,20 @@
               <p id="chatTopEmpty" class="empty" hidden>Пока нет данных.</p>
               <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="hint">Считаются сообщения зрителей и модераторов, пока бот на канале включён, за всё время с обновления бота. Сообщения известных ботов (nightbot, streamelements и других) не учитываются. В списке хранятся самые активные зрители (до 1500), в графике 14 суток.</p></details>
             </div>
+
+            <div class="card">
+              <h2>Перенос статистики из WizeBot</h2>
+              <p class="hint">Импортируются сообщения, время просмотра, валюта, ранги и уровни — до 100 зрителей на рейтинг. Ключ используется один раз и не сохраняется. Балансы валюты будут видны здесь; в боте пока нет команд и покупок за эту валюту.</p>
+              <form id="wizebotImportForm" class="wizebot-import">
+                <label for="wizebotApiKey">API-ключ WizeBot</label>
+                <div class="row">
+                  <input id="wizebotApiKey" type="password" autocomplete="off" maxlength="128" required placeholder="Вставьте ключ WizeBot">
+                  <button id="wizebotImportButton" class="btn primary" type="submit">Перенести</button>
+                </div>
+                <p id="wizebotImportStatus" class="muted small" aria-live="polite"></p>
+              </form>
+              <div id="wizebotImported" class="wizebot-imported"></div>
+            </div>
           </div>
 
           <!-- Valorant -->
@@ -436,6 +450,14 @@
                 <span id="rouletteLabel" class="switch-label"></span>
               </label>
             </div>
+            <div class="card row between">
+              <div><h2>Характер бота</h2><p class="muted">Меняет фразы в мини-играх.</p></div>
+              <select id="personalitySelect" aria-label="Характер бота">
+                <option value="serious">Серьёзный</option>
+                <option value="meme">Мемный</option>
+                <option value="playful">Подшучивающий</option>
+              </select>
+            </div>
             <div class="card">
               <h2>Что умеют игры</h2>
               <ul class="plain">
@@ -472,7 +494,7 @@
             <div class="card row between">
               <div>
                 <h2>Автопредсказания</h2>
-                <p class="muted">Бот сам запускает предсказание «Победит ли стример в следующем матче?», пока вы в эфире, и сам подводит итог по результату матча. Нужен аккаунт Valorant и подключённые предсказания.</p>
+                <p class="muted">Включает автоматику матчей и предсказаний на Twitch. Нужен аккаунт Valorant и подключённые предсказания.</p>
               </div>
               <label class="switch">
                 <input id="autoPredToggle" type="checkbox">
@@ -480,6 +502,8 @@
                 <span id="autoPredLabel" class="switch-label"></span>
               </label>
             </div>
+            <p class="hint">Когда канал в эфире, бот откроет предсказание для следующего матча, сам подведёт итог по HenrikDev, объявит результат и подготовит итоги сессии. Проверка матча идёт примерно раз в минуту.</p>
+            <p class="hint">Оверлей итогов: <a id="matchOverlayLink" target="_blank" rel="noopener">открыть страницу</a> (добавьте её в OBS как Browser Source).</p>
 
             <div class="card">
               <h2>Команды</h2>

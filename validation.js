@@ -439,6 +439,7 @@ export function normalizeChannel(raw) {
     games: raw.games === true,
     roulette: raw.roulette === true,
     autoPred: raw.autoPred === true,
+    personality: ['serious', 'meme', 'playful'].includes(raw.personality) ? raw.personality : 'meme',
     points: pointsSettings(raw.points),
     shop: shopToList(raw.shop),
     filters: filtersSettings(raw.filters),
