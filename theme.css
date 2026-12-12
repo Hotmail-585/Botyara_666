@@ -1,7 +1,7 @@
 /* «Ember console»: чёрно-красный интерфейс. Подключается после остальных стилей; чтобы вернуть прежний вид, уберите <link> на theme.css из index.html. */
 html:root:not(#x) {
-  --bg: #050506; --bg-side: #08080a; --panel: #0d0d10; --panel-2: #141418;
-  --border: #2a1a1c; --text: #f2eeee; --muted: #8f8689;
+  --bg: #050506; --bg-side: #080607; --panel: #0b0708; --panel-2: #14090c;
+  --border: #321519; --text: #f2eeee; --muted: #a08d91;
   --accent: #ff2d3a; --accent-hover: #e01f2c; --accent-soft: rgba(255, 45, 58, .12);
   --accent-text: #fff; --accent-ink: #ff5b66;
   --ok: #ff8a8f; --danger: #ff5b66; --warn: #ffb4a8;
@@ -260,9 +260,9 @@ svg.chart .bar { fill: var(--accent); filter: drop-shadow(0 0 4px rgba(255, 45, 
 /* Код обновления в «Что нового» */
 .rel h3.relcode { font: 800 1rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .04em; color: var(--accent-ink, #ff7b82); margin: 2px 0 8px; }
 
-/* Card finish for the dashboard. */
+/* Keep the card surfaces visibly black and red instead of neutral gray. */
 .card {
-  border-color: rgba(255, 255, 255, .09);
-  background: linear-gradient(145deg, rgba(255, 255, 255, .025), transparent 58%), var(--panel);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .025);
+  border-color: rgba(255, 45, 58, .28);
+  background: linear-gradient(145deg, rgba(255, 45, 58, .13), rgba(15, 7, 9, .92) 58%), #090607;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .34), 0 0 22px rgba(255, 45, 58, .045), inset 0 1px 0 rgba(255, 45, 58, .08);
 }
