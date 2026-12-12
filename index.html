@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="admin.css?v=info-panels-20261210">
   <link rel="stylesheet" href="theme.css?v=info-panels-20261210">
   <link rel="stylesheet" href="layout.css?v=info-panels-20261210">
+  <link rel="stylesheet" href="polish.css?v=dashboard-ui-20261212">
   <script>
     // Если страница не запустилась (на GitHub залиты не все файлы или в браузере остались старые), показываем код вместо пустого экрана
     setTimeout(function () {
@@ -491,24 +492,30 @@
               <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="hint">Нужно один раз разрешить боту управлять предсказаниями: откроется страница Twitch с запросом права «channel:manage:predictions». Разрешение можно отозвать здесь или в настройках Twitch (Подключения). Работает только на каналах со статусом партнёра или компаньона Twitch.</p></details>
             </div>
 
-            <div class="card row between">
-              <div>
-                <h2>Автопредсказания</h2>
-                <p class="muted">Включает автоматику матчей и предсказаний на Twitch. Нужен аккаунт Valorant и подключённые предсказания.</p>
+            <div class="card pred-auto-card">
+              <div class="row between pred-auto-head">
+                <div>
+                  <h2>Автопредсказания</h2>
+                  <p class="muted">Автоматически запускает прогнозы Twitch по матчам Valorant.</p>
+                </div>
+                <label class="switch">
+                  <input id="autoPredToggle" type="checkbox">
+                  <span class="slider"></span>
+                  <span id="autoPredLabel" class="switch-label"></span>
+                </label>
               </div>
-              <label class="switch">
-                <input id="autoPredToggle" type="checkbox">
-                <span class="slider"></span>
-                <span id="autoPredLabel" class="switch-label"></span>
-              </label>
+              <p class="hint">Когда канал в эфире, бот откроет предсказание для следующего матча, подведёт итог по данным HenrikDev и подготовит результаты сессии. Проверка матча проходит примерно раз в минуту.</p>
+              <div class="pred-overlay-link">
+                <span class="muted">Оверлей итогов</span>
+                <a id="matchOverlayLink" target="_blank" rel="noopener">Открыть страницу ↗</a>
+                <small>Добавьте ссылку в OBS как Browser Source.</small>
+              </div>
             </div>
-            <p class="hint">Когда канал в эфире, бот откроет предсказание для следующего матча, сам подведёт итог по HenrikDev, объявит результат и подготовит итоги сессии. Проверка матча идёт примерно раз в минуту.</p>
-            <p class="hint">Оверлей итогов: <a id="matchOverlayLink" target="_blank" rel="noopener">открыть страницу</a> (добавьте её в OBS как Browser Source).</p>
 
-            <div class="card">
+            <div class="card pred-commands-card">
               <h2>Команды</h2>
               <p class="muted">Для модераторов и стримера в чате:</p>
-              <ul class="plain">
+              <ul class="plain pred-command-list">
                 <li><code>!pred start 120 Победим?</code>: запустить предсказание «Победа / Поражение» на 120 секунд (от 30 до 1800; без числа: 120). Название необязательно (до 45 символов).</li>
                 <li><code>!pred lock</code>: закрыть приём ставок раньше времени. <code>!pred</code> без слов: показать состояние.</li>
                 <li>Итог: <code>!pred win</code> или <code>!pred lose</code> вручную, либо <code>!pred auto</code>: бот сам выберет исход, когда HenrikDev покажет новую завершённую игру активного аккаунта (включайте во время матча; данные могут появиться с задержкой).</li>
