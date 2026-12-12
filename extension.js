@@ -32,6 +32,17 @@ function applyTheme(theme) {
 }
 applyTheme(localStorage.getItem('extension-theme') || 'ember');
 
+function twitchAvatarUrl(row, fallbackLogin = '') {
+  const directUrl = row.profile_image_url || row.user_profile_image_url || row.avatar_url || '';
+  if (directUrl) return directUrl;
+  const login = String(row.user_login || row.user || row.user_name || fallbackLogin).trim();
+  return login ? `https://unavatar.io/twitch/${encodeURIComponent(login)}` : '';
+}
+
+function hideFailedAvatar(image) {
+  image.addEventListener('error', () => { image.hidden = true; }, { once: true });
+}
+
 async function request(path, init) {
   let lastError = 'network';
   for (const base of apiBases()) {
@@ -78,11 +89,12 @@ function renderFollowers(rows) {
     const displayName = String(row.user_name || row.user_login || '');
     const avatar = document.createElement('img');
     avatar.className = 'follower-avatar';
-    const avatarUrl = row.profile_image_url || row.user_profile_image_url || row.avatar_url || '';
+    const avatarUrl = twitchAvatarUrl(row, displayName);
     if (avatarUrl) avatar.src = avatarUrl;
     avatar.alt = '';
     avatar.loading = 'lazy';
     avatar.hidden = !avatarUrl;
+    hideFailedAvatar(avatar);
     avatar.setAttribute('aria-hidden', 'true');
     const user = document.createElement('span');
     user.className = 'viewer';
@@ -238,10 +250,11 @@ function makePodiumSlot(row, place, metric) {
   const slot = makeEl('div', `pod-slot place-${place}`);
   const name = String(row.user || '');
   const avatar = makeEl('img', 'pod-avatar');
-  const avatarUrl = row.profile_image_url || row.user_profile_image_url || row.avatar_url || '';
+  const avatarUrl = twitchAvatarUrl(row, name);
   if (avatarUrl) avatar.src = avatarUrl;
   avatar.alt = '';
   avatar.hidden = !avatarUrl;
+  hideFailedAvatar(avatar);
   avatar.setAttribute('aria-hidden', 'true');
   const user = makeEl('span', 'pod-name', name);
   user.setAttribute('translate', 'no');
@@ -260,10 +273,11 @@ function makeLeaderItem(row, place, maxValue, metric) {
   user.setAttribute('translate', 'no');
   const identity = makeEl('div', 'leader-identity');
   const avatar = makeEl('img', 'leader-avatar');
-  const avatarUrl = row.profile_image_url || row.user_profile_image_url || row.avatar_url || '';
+  const avatarUrl = twitchAvatarUrl(row);
   if (avatarUrl) avatar.src = avatarUrl;
   avatar.alt = '';
   avatar.hidden = !avatarUrl;
+  hideFailedAvatar(avatar);
   const details = makeEl('div', 'leader-details');
   details.append(user, makeEl('span', 'duration', metric.format(metric.value(row))));
   identity.append(avatar, details);
