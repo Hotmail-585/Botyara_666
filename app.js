@@ -1361,7 +1361,6 @@ const ADMIN_SOURCES = [
   ['admin/channelStats', 'stats', ['channels']],
   ['admin/settings', 'settings', ['limits']],
   ['admin/blocked', 'blocked', ['channels']],
-  ['clipperOpen', 'clipperOpen', ['limits']],
 ];
 
 function startAdmin() {
@@ -1507,18 +1506,6 @@ function renderBotState() {
   }
 
   const now = serverNow();
-  const online = botOnline(st, now);
-  if (online) setState('ok', 'Бот онлайн');
-  else setState('bad', 'Бот не отвечает: последний сигнал ' + (Number.isFinite(st.heartbeatAt) ? formatAgo(now - st.heartbeatAt) : 'неизвестно когда'));
-
-  kvRow(grid, 'Работает без перезапуска', online && Number.isFinite(st.startedAt) ? formatDuration(now - st.startedAt) : '—');
-
-  const tw = st.twitch || {};
-  let twText = tw.connected ? 'Подключён' : 'Нет соединения';
-  if (Number.isFinite(tw.lastDisconnectAt)) {
-    twText += ` (последний разрыв ${formatAgo(now - tw.lastDisconnectAt)}${tw.lastDisconnectReason ? ': ' + tw.lastDisconnectReason : ''})`;
-  }
-  kvRow(grid, 'Twitch', twText);
 
   // Модерация через Twitch API: нужна фильтрам чата и таймауту рулетки
   const mod = st.moderation;
@@ -1550,13 +1537,7 @@ function renderBotState() {
     kvRow(grid, 'Предсказания Twitch', 'нет данных (обновите bot.js и перезапустите бота)');
   }
 
-  const c = st.channels || {};
-  const lim = st.limits || {};
-  kvRow(grid, 'Каналы', `${c.total ?? 0} из ${lim.maxChannels ?? '?'} · включено ${c.enabled ?? 0} · заблокировано ${c.blocked ?? 0}`);
-
   const h = st.henrik || {};
-  kvRow(grid, 'HenrikDev: запросов', `за час ${h.requestsHour ?? 0}, за сутки ${h.requestsDay ?? 0}`);
-  kvRow(grid, 'HenrikDev: ошибок', `за час ${h.errorsHour ?? 0}, за сутки ${h.errorsDay ?? 0} (ответов 429 за сутки: ${h.rateLimitedDay ?? 0})`);
 
   if (Number.isFinite(h.remaining) && Number.isFinite(h.limit)) {
     const expired = Number.isFinite(h.resetAt) && now > h.resetAt;
@@ -1692,12 +1673,6 @@ function renderLimits() {
   const A = S.admin;
   const st = A.status;
   const settings = A.settings && typeof A.settings === 'object' ? A.settings : {};
-  const clipOpen = $('clipOpenToggle');
-  if (clipOpen) {
-    clipOpen.checked = A.clipperOpen === true;
-    clipOpen.disabled = !A.loaded.clipperOpen;
-    $('clipOpenLabel').textContent = A.clipperOpen === true ? 'Открыт всем' : 'Только админы';
-  }
   for (const [id, key] of LIMIT_FIELDS) {
     const input = $(id);
     const def = st?.defaults?.[key];
@@ -1710,19 +1685,6 @@ function renderLimits() {
     : l
     ? `Сейчас действует: каналов до ${l.maxChannels}, команд до ${l.maxCommands}, авто-сообщений до ${l.maxTimers}, ${l.inactiveDays ? `отключение после ${l.inactiveDays} дн. тишины` : 'автоотключение выключено'}. Лимиты не удаляют то, что уже есть: они только не дают добавить сверх нормы.`
     : '';
-}
-
-async function onClipOpenChange() {
-  const box = $('clipOpenToggle');
-  const value = box.checked;
-  box.disabled = true;
-  const ok = await save(
-    () => set(ref(db, 'clipperOpen'), value),
-    value ? 'Автоклипер открыт всем' : 'Автоклипер снова только для админов',
-    PERM_HINT,
-  );
-  if (!ok) box.checked = S?.admin?.clipperOpen === true;
-  box.disabled = false;
 }
 
 // ---------- Админ-панель: действия ----------
@@ -2887,7 +2849,6 @@ function bindUi() {
   $('admSort').addEventListener('change', () => { admSort = $('admSort').value; if (S?.admin) renderAdminChannels(); });
   for (const tab of document.querySelectorAll('[data-atab]')) tab.addEventListener('click', () => setAdmTab(tab.dataset.atab));
   $('limitsForm').addEventListener('submit', onLimitsSubmit);
-  bindIfPresent('clipOpenToggle', 'change', onClipOpenChange);
   for (const [id] of LIMIT_FIELDS) $(id).addEventListener('input', () => { if (S) S.dirtyLimits = true; });
   $('notifyBtn').addEventListener('click', onNotifyClick);
 
