@@ -1524,8 +1524,8 @@ function renderBotState() {
   const chat = st.chat;
   if (chat && typeof chat === 'object') {
     kvRow(grid, 'Сообщения бота (значок «бот»)', chat.viaApi
-      ? `через Twitch API · отправлено: ${chat.sent ?? 0}, через IRC вместо API: ${chat.fallback ?? 0}`
-      : `через IRC, без значка: ${chat.problem || 'причина неизвестна'}`);
+      ? `через Twitch API · отправлено: ${chat.sent ?? 0}`
+      : `Twitch API недоступен: ${chat.problem || 'нет данных'}`);
   }
 
   const pr = st.predictions;
