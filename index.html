@@ -13,7 +13,7 @@
       if (l !== 'ru') { document.documentElement.style.visibility = 'hidden'; setTimeout(function () { document.documentElement.style.visibility = ''; }, 3000); } } catch (e) { /* не страшно */ }
   </script>
   <link rel="stylesheet" href="style.css?v=dark-only-20261210">
-  <link rel="stylesheet" href="admin.css?v=info-panels-20261210">
+  <link rel="stylesheet" href="admin.css?v=admin-logs-20261213">
   <link rel="stylesheet" href="theme.css?v=dashboard-theme-cards-20261212">
   <link rel="stylesheet" href="layout.css?v=dashboard-ui-20261212">
   <script>
@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=match-automation-personality-20261212"></script>
+  <script type="module" src="app.js?v=admin-logs-20261213"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -690,6 +690,7 @@
         <div class="ftabs" role="tablist" aria-label="Разделы админ-панели">
           <button class="ftab" type="button" role="tab" data-atab="state" aria-selected="true"><span>Состояние</span></button>
           <button class="ftab" type="button" role="tab" data-atab="alerts" aria-selected="false"><span>Оповещения</span><span id="admAlertN" class="badge" hidden></span></button>
+          <button class="ftab" type="button" role="tab" data-atab="logs" aria-selected="false"><span>Логи</span></button>
           <button class="ftab" type="button" role="tab" data-atab="limits" aria-selected="false"><span>Лимиты</span></button>
         </div>
         <div class="adm-pane" data-apane="state">
@@ -703,6 +704,24 @@
           </div>
           <ul id="alertList" class="list"></ul>
           <p id="alertEmpty" class="empty" hidden>Пока оповещений нет.</p>
+        </div>
+        <div class="adm-pane" data-apane="logs" hidden>
+          <div class="row between log-toolbar">
+            <label class="field"><span>Тип записей</span>
+              <select id="logFilter">
+                <option value="all">Все логи</option>
+                <option value="chat">Сообщения</option>
+                <option value="command">Команды</option>
+                <option value="moderation">Модерация</option>
+                <option value="system">Система и ошибки</option>
+                <option value="admin">Действия админов</option>
+              </select>
+            </label>
+            <button id="logsRefresh" class="btn small" type="button">Обновить</button>
+          </div>
+          <p id="logsState" class="hint" hidden></p>
+          <ul id="logList" class="list"></ul>
+          <p id="logEmpty" class="empty" hidden>Записей пока нет.</p>
         </div>
         <form id="limitsForm" class="adm-pane" data-apane="limits" novalidate hidden>
           <div class="grid2">

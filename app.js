@@ -1,6 +1,6 @@
 // Кабинет Twitch-бота. Чистый JS-модуль, без сборки. Данные приходят с сервера бота (fb.js), Firebase не используется.
 import {
-  initApi, ref, onValue, get, set, update, runTransaction, serverTimestamp,
+  initApi, ref, onValue, get, set, update, push, runTransaction, serverTimestamp,
   loginWithTwitch, currentSession, logoutSession, onSessionChange, getPublicConfig, apiBases,
   importWizeBotStats,
 } from './fb.js';
@@ -1479,6 +1479,86 @@ function renderKpis() {
 function setAdmTab(name) {
   for (const tab of document.querySelectorAll('[data-atab]')) tab.setAttribute('aria-selected', String(tab.dataset.atab === name));
   for (const pane of document.querySelectorAll('[data-apane]')) pane.hidden = pane.dataset.apane !== name;
+  if (name === 'logs') loadAdminLogs();
+}
+
+function recordAdminAction(action, target = '', details = '') {
+  if (!S?.isAdmin) return;
+  (async () => {
+    await push(ref(db, 'admin/logs/admin'), {
+      type: 'admin', at: serverTimestamp(), actor: S.nick || '', action,
+      target: String(target).slice(0, 80), details: String(details).slice(0, 300),
+    });
+    const snapshot = await get(ref(db, 'admin/logs/admin'));
+    const rows = snapshot.val() || {};
+    const keys = Object.keys(rows).sort((a, b) => (Number(rows[a]?.at) || 0) - (Number(rows[b]?.at) || 0) || a.localeCompare(b));
+    await Promise.all(keys.slice(0, Math.max(0, keys.length - 300)).map((key) => set(ref(db, `admin/logs/admin/${key}`), null)));
+  })().catch((e) => console.error('Не удалось записать действие админа:', e));
+}
+
+async function loadAdminLogs(force = false) {
+  const A = S?.admin;
+  if (!A || A.logsLoading) return;
+  if (A.logsLoaded && !force) return;
+  A.logsLoading = true;
+  $('logsState').textContent = 'Загрузка логов…';
+  $('logsState').hidden = false;
+  try {
+    const snapshot = await get(ref(db, 'admin/logs'));
+    if (S?.admin !== A) return;
+    A.logs = snapshot.val() || {};
+    A.logsLoaded = true;
+    $('logsState').hidden = true;
+    renderAdminLogs();
+  } catch (e) {
+    if (S?.admin !== A) return;
+    $('logsState').textContent = 'Не удалось загрузить логи.';
+    $('logsState').hidden = false;
+  } finally {
+    A.logsLoading = false;
+  }
+}
+
+async function refreshAdminLogs() {
+  if (!S?.admin) return;
+  await loadAdminLogs(true);
+}
+
+const LOG_LABELS = { chat: 'Чат', command: 'Команда', moderation: 'Модерация', system: 'Система', admin: 'Админка' };
+function renderAdminLogs() {
+  const A = S?.admin;
+  if (!A) return;
+  const list = $('logList');
+  list.replaceChildren();
+  const filter = $('logFilter').value;
+  const rows = [];
+  for (const [category, entries] of Object.entries(A.logs || {})) {
+    if (!LOG_LABELS[category] || (filter !== 'all' && filter !== category)) continue;
+    for (const [key, row] of Object.entries(entries || {})) {
+      if (row && typeof row === 'object') rows.push({ ...row, category, key });
+    }
+  }
+  rows.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0) || b.key.localeCompare(a.key));
+  const shown = rows.slice(0, 300);
+  const now = serverNow();
+  for (const row of shown) {
+    let text = row.message || '';
+    if (row.category === 'chat') text = `${row.user || 'зритель'} в #${row.channel || '?'}: ${text}`;
+    else if (row.category === 'command') text = `${row.user || 'зритель'} в #${row.channel || '?'}: ${row.command || 'команда'}`;
+    else if (row.category === 'moderation') text = `${row.action || 'действие'} в #${row.channel || '?'} → ${row.target || '?'}${row.duration ? ` (${row.duration} с)` : ''}${row.reason ? ` · ${row.reason}` : ''}${row.success === false ? ' · не выполнено' : ''}`;
+    else if (row.category === 'admin') text = `${row.actor || 'админ'}: ${row.action || 'изменение'}${row.target ? ` · ${row.target}` : ''}${row.details ? ` · ${row.details}` : ''}`;
+    else text = `${row.event ? `[${row.event}] ` : ''}${text}`;
+    const stamp = Number(row.at) || 0;
+    list.append(el('li', { class: 'item log-item' }, [
+      el('span', { class: `pill ${row.level === 'error' ? 'bad' : row.level === 'warn' ? 'warn' : ''}`, text: LOG_LABELS[row.category] }),
+      el('span', { class: 'item-text', text }),
+      el('time', { class: 'when', text: stamp ? formatAgo(now - stamp) : '—', title: stamp ? new Date(stamp).toLocaleString() : '' }),
+    ]));
+  }
+  $('logEmpty').hidden = rows.length > 0;
+  $('logEmpty').textContent = 'Записей пока нет.';
+  $('logsState').textContent = 'Показаны последние 300 записей. Уточните фильтр, чтобы найти более ранние.';
+  $('logsState').hidden = rows.length <= 300;
 }
 
 function kvRow(grid, label, value) {
@@ -1697,11 +1777,12 @@ function openChannelAsAdmin(nick) {
 }
 
 async function adminSetEnabled(nick, on) {
-  await save(
+  const ok = await save(
     () => update(ref(db, `channels/${nick}`), { enabled: on }),
     on ? `Канал ${nick} включён` : `Канал ${nick} выключен`,
     PERM_HINT,
   );
+  if (ok) recordAdminAction(on ? 'Канал включён' : 'Канал выключен', nick);
 }
 
 async function adminBlock(nick) {
@@ -1710,16 +1791,22 @@ async function adminBlock(nick) {
   const text = reason.replace(/\s+/g, ' ').trim().slice(0, 100);
   const data = { at: serverTimestamp() };
   if (text) data.reason = text;
-  await save(() => set(ref(db, `admin/blocked/${nick}`), data), `Канал ${nick} заблокирован`, PERM_HINT);
+  if (await save(() => set(ref(db, `admin/blocked/${nick}`), data), `Канал ${nick} заблокирован`, PERM_HINT)) {
+    recordAdminAction('Канал заблокирован', nick, text);
+  }
 }
 
 async function adminUnblock(nick) {
-  await save(() => set(ref(db, `admin/blocked/${nick}`), null), `Канал ${nick} разблокирован`, PERM_HINT);
+  if (await save(() => set(ref(db, `admin/blocked/${nick}`), null), `Канал ${nick} разблокирован`, PERM_HINT)) {
+    recordAdminAction('Канал разблокирован', nick);
+  }
 }
 
 async function adminRemove(nick) {
   if (!confirm(`Удалить канал ${nick} из бота?\n\nКоманды, авто-сообщения и настройки этого канала пропадут. Стример сможет подключиться заново командой !join.`)) return;
-  await save(() => set(ref(db, `channels/${nick}`), null), `Канал ${nick} удалён`, PERM_HINT);
+  if (await save(() => set(ref(db, `channels/${nick}`), null), `Канал ${nick} удалён`, PERM_HINT)) {
+    recordAdminAction('Канал удалён', nick);
+  }
 }
 
 async function onLimitsSubmit(ev) {
@@ -1734,7 +1821,10 @@ async function onLimitsSubmit(ev) {
   $('limitsSave').disabled = true;
   const ok = await save(() => update(ref(db, 'admin/settings'), changes), 'Лимиты сохранены', PERM_HINT);
   $('limitsSave').disabled = false;
-  if (ok) S.dirtyLimits = false;
+  if (ok) {
+    S.dirtyLimits = false;
+    recordAdminAction('Лимиты изменены', '', Object.entries(changes).map(([key, value]) => `${key}: ${value ?? 'по умолчанию'}`).join(', '));
+  }
 }
 
 // ---------- Админ-панель: события и уведомления ----------
@@ -2849,6 +2939,8 @@ function bindUi() {
   $('admSort').addEventListener('change', () => { admSort = $('admSort').value; if (S?.admin) renderAdminChannels(); });
   for (const tab of document.querySelectorAll('[data-atab]')) tab.addEventListener('click', () => setAdmTab(tab.dataset.atab));
   $('limitsForm').addEventListener('submit', onLimitsSubmit);
+  $('logsRefresh').addEventListener('click', refreshAdminLogs);
+  $('logFilter').addEventListener('change', renderAdminLogs);
   for (const [id] of LIMIT_FIELDS) $(id).addEventListener('input', () => { if (S) S.dirtyLimits = true; });
   $('notifyBtn').addEventListener('click', onNotifyClick);
 

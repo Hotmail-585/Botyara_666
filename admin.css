@@ -47,9 +47,16 @@ main.wrap.wide { max-width: 1000px; }
 /* Оповещения */
 .alert-item { grid-template-columns: auto 1fr auto; align-items: center; }
 .alert-item .when { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.log-toolbar { align-items: end; margin: 8px 0 12px; }
+.log-toolbar .field { flex: 1 1 180px; }
+.log-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; }
+.log-item .item-text { min-width: 0; overflow-wrap: anywhere; }
+.log-item .when { color: var(--muted); font-size: .78rem; white-space: nowrap; }
 @media (max-width: 480px) {
   .alert-item { grid-template-columns: auto 1fr; }
   .alert-item .when { grid-column: 1 / -1; }
+  .log-item { grid-template-columns: auto 1fr; }
+  .log-item .when { grid-column: 2; }
 }
 
 /* Каналы */
