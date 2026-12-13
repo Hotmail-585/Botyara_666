@@ -2836,7 +2836,24 @@ function bindUi() {
   $('accForm').addEventListener('submit', onAccountAdd);
   $('gamesToggle').addEventListener('change', onGamesChange);
   $('modForm').addEventListener('submit', onModAdd);
-  for (const b of document.querySelectorAll('.navbtn')) b.addEventListener('click', () => onNavClick(b.dataset.nav));
+  const sideNav = $('sideNav');
+  const navMore = $('navMore');
+  navMore?.addEventListener('click', () => {
+    const expanded = sideNav.classList.toggle('more-open');
+    document.body.classList.toggle('nav-more', expanded);
+    navMore.setAttribute('aria-expanded', String(expanded));
+  });
+  for (const b of document.querySelectorAll('.navbtn')) {
+    if (b === navMore) continue;
+    b.addEventListener('click', () => {
+      onNavClick(b.dataset.nav);
+      if (sideNav?.classList.contains('more-open')) {
+        sideNav.classList.remove('more-open');
+        document.body.classList.remove('nav-more');
+        navMore?.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
   bindIfPresent('pointsToggle', 'change', onPointsToggle);
   bindIfPresent('pointsForm', 'submit', onPointsSubmit);
   for (const id of ['ptsPerChat', 'ptsEveryMin', 'ptsDaily', 'ptsMaxBet']) bindIfPresent(id, 'input', () => { if (S) S.dirtyPoints = true; });

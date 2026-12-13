@@ -193,3 +193,34 @@
   .navbtn { transition: none; }
   .navbtn:hover { transform: none; }
 }
+
+/* Responsive cabinet: show the complete navigation on desktop and preserve room for content. */
+@media (min-width: 861px) {
+  .side .navmore { display: none !important; }
+  body.cab-wide .topbar .wrap,
+  main.wrap.wide-cab,
+  body.cab-wide .foot { width: 100%; max-width: 1920px; }
+}
+
+/* A single content column keeps laptop-width pages from squeezing cards and forms. */
+@media (min-width: 861px) and (max-width: 1499px) {
+  body.cab-wide .topbar .wrap,
+  main.wrap.wide-cab,
+  body.cab-wide .foot { max-width: none; }
+  .panel:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* On narrower desktop screens, use normal page scrolling instead of shrinking the app into the viewport. */
+@media (min-width: 900px) and (max-width: 1199px) {
+  html, body { height: auto; min-height: 100%; overflow-x: hidden; overflow-y: auto; }
+  body { display: block; }
+  main.wrap.wide-cab, main.wrap.wide { display: block; min-height: 0; }
+  #view-dashboard { grid-template-rows: auto; }
+  .cab { height: auto; min-height: 0; }
+  .side { position: static; max-height: none; }
+  .content { height: auto; overflow: visible; }
+  .panel:not([hidden]) { height: auto; overflow: visible; }
+  #view-admin:not([hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .adm-chans, .adm-side { min-height: 0; overflow: visible; }
+  .adm-list, .adm-side .adm-pane { overflow: visible; }
+}
