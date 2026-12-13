@@ -4,6 +4,7 @@
   html, body { height: 100%; overflow: hidden; }
   body { display: flex; flex-direction: column; }
   .topbar { flex: none; }
+  body.cab-wide .foot { flex: none; padding: 2px 0 6px; font-size: .8rem; line-height: 1.25; }
   body.cab-wide .topbar .wrap, main.wrap.wide-cab, main.wrap.wide { max-width: 1680px; }
   main.wrap.wide-cab, main.wrap.wide { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding-top: 14px; padding-bottom: 12px; }
   main.wrap.wide-cab > .view:not([hidden]), main.wrap.wide > .view:not([hidden]) { flex: 1 1 auto; min-height: 0; }
