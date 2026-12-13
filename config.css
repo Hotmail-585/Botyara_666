@@ -8,3 +8,16 @@
 .config-actions button { min-height: 42px; flex-direction: row; padding: 8px 18px; font-size: 13px; }
 .config-actions button:disabled { cursor: not-allowed; opacity: .55; }
 .config-page .status { margin-top: 16px; }
+.wize-import { display: grid; gap: 14px; margin-top: 30px; padding-top: 24px; border-top: 1px solid var(--line-strong); }
+.wize-import h2 { margin: 0; font-size: 19px; }
+.wize-import .sub { margin: 0; }
+.wize-import .setting-field input[type="file"], .wize-import textarea { width: 100%; min-height: 42px; padding: 9px 10px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-raised); color: inherit; font: inherit; }
+.wize-import textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+.wize-import .config-actions { flex-wrap: wrap; }
+.wize-import .tab:disabled { cursor: not-allowed; opacity: .55; }
+.wize-import .status:empty { display: none; }
+.wize-preview { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.wize-preview li { padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; color: var(--text); overflow-wrap: anywhere; }
+.wize-preview li.issue { color: var(--muted); }
+.wize-example pre { max-width: 100%; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); }
+.wize-example code { white-space: pre; }

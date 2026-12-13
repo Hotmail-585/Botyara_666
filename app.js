@@ -35,7 +35,7 @@ const PRED_STATE_KEY = 'twitch_pred_state';
 const TAB_KEY = 'bot_tab';
 const BASE_TITLE = document.title;
 const PANEL_KEY = 'bot_panel';
-const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'filters', 'games', 'points', 'pred', 'shop', 'music', 'settings', 'mods'];
+const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'filters', 'games', 'points', 'pred', 'shop', 'music', 'mods'];
 const ADMIN_TICK_MS = 15 * 1000;
 const PERM_HINT = 'Сервер отклонил действие. Проверьте, что бот обновлён до последней версии (файл database.rules.json) и что ваш ник есть в ADMINS бота.';
 const LIMIT_FIELDS = [
@@ -2661,177 +2661,6 @@ function editCommand(name, text) {
   $('cmdText').focus();
 }
 
-function wizeRows(value) {
-  if (Array.isArray(value)) return value;
-  if (!value || typeof value !== 'object') return [];
-  return Object.entries(value).map(([name, row]) => typeof row === 'string' ? { name, text: row } : { name, ...(row || {}) });
-}
-
-function wizeField(row, names) {
-  for (const name of names) if (row && row[name] !== undefined && row[name] !== null) return row[name];
-  return '';
-}
-
-function wizeText(value) {
-  return String(value || '')
-    .replace(/\$\(\s*nick\s*\)/gi, '{user}')
-    .replace(/\$arg\(\s*1\s*\)/gi, '{touser}')
-    .replace(/\$\(\s*channel\s*\)/gi, '{channel}');
-}
-
-function wizePermission(value) {
-  const v = String(value || 'all').trim().toLowerCase();
-  if (!v || /^(all|viewer|user|everyone|public|0)$/.test(v)) return 'all';
-  if (/^(vip|vip\+|subscriber|subscriber\+|sub|sub\+)$/.test(v)) return v.startsWith('vip') ? 'vip' : 'sub';
-  if (/^(mod|moderator|moderators)$/.test(v)) return 'mod';
-  return null;
-}
-
-function prepareWizeBotSettings(raw) {
-  const root = raw?.settings && typeof raw.settings === 'object' ? raw.settings : raw;
-  const commandData = root?.commands ?? root?.custom_commands ?? root?.customCommands;
-  const timerData = root?.timers ?? root?.announces ?? root?.auto_messages ?? root?.autoMessages;
-  const issues = [];
-  const commands = [];
-  const channel = S?.channel;
-  if (!channel) return { commands, timers: [], issues: [t('Сначала откройте настройки канала.')] };
-  if (commandData === undefined && timerData === undefined) {
-    return { commands, timers: [], issues: [t('В JSON не найдены разделы commands и timers.')] };
-  }
-
-  const claimed = new Set([...channel.commands.map(([name]) => name), ...Object.keys(channel.aliases || {})]);
-  let aliasesTotal = Object.keys(channel.aliases || {}).length;
-  let writeOps = 0;
-  for (const row of wizeRows(commandData)) {
-    const rawName = wizeField(row, ['name', 'command', 'cmd', 'trigger', 'command_name']);
-    const nameResult = validateCommandName(rawName);
-    if (!nameResult.ok) { issues.push(t('Команда «{0}»: {1}', rawName || '?', nameResult.error)); continue; }
-    const name = nameResult.value;
-    if (claimed.has(name)) { issues.push(t('{0}: такая команда или алиас уже есть, пропущено.', name)); continue; }
-    const sourceText = wizeField(row, ['text', 'response', 'message', 'content', 'value', 'command_text']);
-    const text = wizeText(sourceText);
-    if (/\$\([^)]+\)|\$arg\([^)]*\)|\$twitch\([^)]*\)|#viewer_name#/i.test(text)) {
-      issues.push(t('{0}: есть переменные WizeBot, которые нужно заменить вручную; команда пропущена.', name)); continue;
-    }
-    const textResult = validateMessageText(text);
-    if (!textResult.ok) { issues.push(t('{0}: {1}', name, textResult.error)); continue; }
-    const permission = wizePermission(wizeField(row, ['permission', 'perm', 'role', 'access']));
-    if (permission === null) { issues.push(t('{0}: право доступа «{1}» нельзя точно перенести.', name, wizeField(row, ['permission', 'perm', 'role', 'access']))); continue; }
-    const cdRaw = wizeField(row, ['cooldown', 'global_cooldown', 'globalCooldown', 'cooldown_global', 'cd']);
-    const cd = cdRaw === '' ? '' : String(Math.max(0, Math.floor(Number(cdRaw))));
-    if (wizeField(row, ['user_cooldown', 'per_user_cooldown', 'cooldown_user', 'userCooldown']) !== '') {
-      issues.push(t('{0}: кулдаун на пользователя в этой панели не поддерживается; будет перенесён только общий кулдаун.', name));
-    }
-    const options = validateCmdOptions(permission, cd);
-    if (!options.ok) { issues.push(t('{0}: {1}', name, options.error)); continue; }
-    const aliasesRaw = wizeField(row, ['aliases', 'alias']);
-    const aliasesResult = parseAliasList(Array.isArray(aliasesRaw) ? aliasesRaw.join(' ') : aliasesRaw, name);
-    if (!aliasesResult.ok) { issues.push(t('{0}: {1}', name, aliasesResult.error)); continue; }
-    const aliases = [];
-    for (const alias of aliasesResult.value) {
-      if (claimed.has(alias)) issues.push(t('{0}: алиас {1} уже занят и будет пропущен.', name, alias));
-      else if (aliasesTotal + aliases.length >= ALIASES_MAX) issues.push(t('{0}: превышен общий лимит алиасов; остальные алиасы пропущены.', name));
-      else aliases.push(alias);
-    }
-    if (writeOps + 2 + aliases.length > 50) {
-      issues.push(t('Достигнут предел размера импорта; оставшиеся команды пропущены.'));
-      break;
-    }
-    claimed.add(name);
-    for (const alias of aliases) claimed.add(alias);
-    aliasesTotal += aliases.length;
-    writeOps += 2 + aliases.length;
-    commands.push({ name, text: textResult.value, perm: options.value.perm, cd: options.value.cd, aliases });
-  }
-
-  const currentTimers = channel.timers.slice();
-  const timers = [];
-  const timerValues = Array.isArray(timerData) ? timerData : Object.values(timerData || {});
-  for (const item of timerValues) {
-    const text = validateMessageText(typeof item === 'string' ? item : wizeField(item, ['text', 'message', 'content', 'announce']));
-    if (!text.ok) { issues.push(t('Авто-сообщение: {0}', text.error)); continue; }
-    if (currentTimers.includes(text.value) || timers.includes(text.value)) { issues.push(t('Повторяющееся авто-сообщение пропущено.')); continue; }
-    if (currentTimers.length + timers.length >= LIMITS.timersMax) { issues.push(t('Достигнут лимит в {0} авто-сообщений; остаток пропущен.', LIMITS.timersMax)); break; }
-    timers.push(text.value);
-  }
-  let interval = null;
-  const intervalRaw = wizeField(root, ['timerInterval', 'timer_interval', 'announce_interval', 'interval']);
-  if (intervalRaw !== '') {
-    const parsed = validateInterval(String(intervalRaw));
-    if (parsed.ok) interval = parsed.value;
-    else issues.push(t('Интервал авто-сообщений не перенесён: {0}', parsed.error));
-  }
-  return { commands, timers, interval, issues };
-}
-
-async function previewWizeBotSettings() {
-  const file = $('wizebotSettingsFile').files?.[0];
-  const input = $('wizebotSettingsJson');
-  const status = $('wizebotSettingsStatus');
-  const list = $('wizebotSettingsPreview');
-  const apply = $('wizebotSettingsApply');
-  apply.disabled = true;
-  list.replaceChildren();
-  try {
-    const source = file ? await file.text() : input.value;
-    const data = JSON.parse(source);
-    const preview = prepareWizeBotSettings(data);
-    S.wizebotSettingsPreview = preview;
-    const total = preview.commands.length + preview.timers.length;
-    status.textContent = t('Будет добавлено: команд {0}, авто-сообщений {1}{2}. Пропусков или замечаний: {3}.', preview.commands.length, preview.timers.length, preview.interval ? t('; интервал {0} мин.', preview.interval) : '', preview.issues.length);
-    for (const command of preview.commands) list.append(el('li', { class: 'item', text: `${t('Команда {0} → {1}', command.name, command.text)} · ${t('Доступ: {0}; кулдаун: {1} с', PERM_SHORT[command.perm], command.cd)}${command.aliases.length ? t(' · алиасы: {0}', command.aliases.join(', ')) : ''}` }));
-    for (const timer of preview.timers) list.append(el('li', { class: 'item', text: t('Авто-сообщение → {0}', timer) }));
-    for (const issue of preview.issues) list.append(el('li', { class: 'item import-issue', text: t('Пропущено/проверьте: {0}', issue) }));
-    list.hidden = list.childElementCount === 0;
-    apply.disabled = total === 0 && !preview.interval;
-  } catch (e) {
-    S.wizebotSettingsPreview = null;
-    status.textContent = e instanceof SyntaxError ? t('Не удалось прочитать JSON. Проверьте файл или вставленный текст.') : t('Сначала откройте настройки канала.');
-    list.hidden = true;
-  }
-}
-
-function downloadWizeBotTemplate() {
-  const template = {
-    commands: [{ name: '!discord', text: 'Наш Discord: {user}', aliases: ['!ds'], permission: 'all', cooldown: 10 }],
-    timers: ['Не забудьте подписаться!'],
-  };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(template, null, 2)], { type: 'application/json' }));
-  const link = el('a', { href: url, download: 'botyara-settings-template.json' });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-async function applyWizeBotSettings() {
-  const preview = S?.wizebotSettingsPreview;
-  if (!preview || !S?.channel) return;
-  const total = preview.commands.length + preview.timers.length;
-  if (!total && !preview.interval) return;
-  const changes = {};
-  for (const command of preview.commands) {
-    changes[`commands/${command.name}`] = command.text;
-    changes[`cmdOpts/${command.name}`] = command.perm === 'all' && command.cd === CMD_CD.def ? null : { perm: command.perm, cd: command.cd };
-    for (const alias of command.aliases) changes[`aliases/${alias}`] = command.name;
-  }
-  if (preview.timers.length) {
-    const timers = [...S.channel.timers, ...preview.timers];
-    changes.timers = Object.fromEntries(timers.map((text, index) => [String(index), text]));
-  }
-  if (preview.interval) changes.timerInterval = preview.interval;
-  $('wizebotSettingsApply').disabled = true;
-  const ok = await save(() => update(channelRef(), changes), t('Импорт настроек завершён'));
-  $('wizebotSettingsApply').disabled = false;
-  if (ok) {
-    $('wizebotSettingsStatus').textContent = t('Импортировано: команд {0}, авто-сообщений {1}.', preview.commands.length, preview.timers.length);
-    S.wizebotSettingsPreview = null;
-    $('wizebotSettingsPreview').replaceChildren();
-    $('wizebotSettingsPreview').hidden = true;
-    $('wizebotSettingsApply').disabled = true;
-  }
-}
-
 async function onCommandSubmit(ev) {
   ev.preventDefault();
   const ch = S.channel;
@@ -3030,16 +2859,6 @@ function bindUi() {
   bindIfPresent('statMode24', 'click', () => onStatMode('24h'));
   bindIfPresent('statMode14', 'click', () => onStatMode('14d'));
   bindIfPresent('wizebotImportForm', 'submit', submitWizeBotImport);
-  bindIfPresent('wizebotSettingsPreviewButton', 'click', previewWizeBotSettings);
-  bindIfPresent('wizebotSettingsApply', 'click', applyWizeBotSettings);
-  bindIfPresent('wizebotSettingsTemplate', 'click', downloadWizeBotTemplate);
-  bindIfPresent('wizebotSettingsFile', 'change', previewWizeBotSettings);
-  bindIfPresent('wizebotSettingsJson', 'input', () => {
-    if (S) S.wizebotSettingsPreview = null;
-    $('wizebotSettingsApply').disabled = true;
-    $('wizebotSettingsPreview').hidden = true;
-    $('wizebotSettingsStatus').textContent = '';
-  });
   buildFilterForm();
 
   $('loginBtn').addEventListener('click', startLogin);

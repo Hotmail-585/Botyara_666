@@ -1,6 +1,6 @@
 // Словарь интерфейса: English. Ключ = русский текст, значение = перевод. Правила в i18n.js.
 export default {
- "В настройках Twitch-панели можно перенести команды и авто-сообщения из WizeBot через JSON: сначала проверьте предпросмотр, существующие настройки не перезаписываются.": "Move commands and auto-messages from WizeBot into the Twitch panel settings using JSON. Review the preview first; existing settings won’t be overwritten.",
+ "В настройках Twitch-расширения можно перенести команды и авто-сообщения из WizeBot через JSON: сначала проверьте предпросмотр, существующие настройки не перезаписываются.": "Move commands and auto-messages from WizeBot into Twitch extension settings using JSON. Review the preview first; existing settings won’t be overwritten.",
  "Настройки": "Settings",
  "Настройки Twitch-панели": "Twitch panel settings",
  "Перенос настроек и интеграции для вашего канала": "Move settings and integrations for your channel",

@@ -7,9 +7,9 @@
   <meta name="referrer" content="no-referrer">
   <title>Настройки расширения</title>
   <link rel="stylesheet" href="extension.css?v=ember-20261212">
-  <link rel="stylesheet" href="config.css?v=ember-20261212">
+  <link rel="stylesheet" href="config.css?v=wize-import-20261213">
   <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
-  <script type="module" src="extension-config.js?v=ember-20261212"></script>
+  <script type="module" src="extension-config.js?v=wize-import-20261213"></script>
 </head>
 <body>
   <main class="ext config-page">
@@ -41,6 +41,32 @@
       </div>
     </form>
     <p id="configStatus" class="status" role="status" aria-live="polite">Подключаемся к Twitch…</p>
+
+    <section class="wize-import" aria-labelledby="wizeTitle">
+      <h2 id="wizeTitle">Перенос настроек из WizeBot</h2>
+      <p class="sub">Загрузите JSON с командами и авто-сообщениями, проверьте список и подтвердите добавление. Уже существующие настройки останутся без изменений.</p>
+      <p id="wizeAuthStatus" class="status" role="status" aria-live="polite">Проверяем вход в кабинет бота…</p>
+      <a id="wizeLoginLink" class="tab" href="./index.html" target="_blank" rel="noopener" hidden>Войти в кабинет бота</a>
+      <label class="setting-field" for="wizeFile">Файл настроек JSON
+        <input id="wizeFile" type="file" accept=".json,application/json">
+      </label>
+      <div class="config-actions">
+        <button id="wizeTemplate" class="tab" type="button">Скачать шаблон</button>
+        <button id="wizePreviewButton" class="tab active" type="button">Проверить файл</button>
+      </div>
+      <label class="setting-field" for="wizeJson">Или вставьте JSON
+        <textarea id="wizeJson" rows="7" spellcheck="false" placeholder='{"commands":[{"name":"!discord","text":"Наш Discord: {user}","aliases":["!ds"],"permission":"all","cooldown":10}],"timers":["Не забудьте подписаться!"]}'></textarea>
+      </label>
+      <details class="wize-example"><summary>Пример формата</summary><pre><code>{
+  "commands": [
+    { "name": "!discord", "text": "Наш Discord: {user}", "aliases": ["!ds"], "permission": "all", "cooldown": 10 }
+  ],
+  "timers": ["Не забудьте подписаться!"]
+}</code></pre></details>
+      <p id="wizeImportStatus" class="status" role="status" aria-live="polite"></p>
+      <ul id="wizePreview" class="wize-preview" hidden></ul>
+      <button id="wizeApply" class="tab active" type="button" disabled>Добавить настройки в бота</button>
+    </section>
   </main>
 </body>
 </html>
