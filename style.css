@@ -420,21 +420,6 @@ dialog.sheet[open] { display: flex; flex-direction: column; }
 .langsw button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .langsw button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 700px) { .langsw button { padding: 6px 7px; } .brand span:last-child { display: none; } }
-.wizebot-import { margin-top: 16px; }
-.wizebot-import label { display: block; margin-bottom: 8px; font-weight: 700; }
-.wizebot-import .row { display: flex; gap: 10px; align-items: center; }
-.wizebot-import input { flex: 1; min-width: 0; }
-.wizebot-imported { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 16px; }
-.wizebot-settings-tools { align-items: end; margin: 12px 0; }
-.wizebot-settings-tools .field { flex: 1 1 220px; }
-#wizebotSettingsJson { width: 100%; font: .85rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-#wizebotSettingsPreview { display: grid; gap: 8px; max-height: 360px; overflow: auto; margin: 12px 0; padding: 0; list-style: none; }
-#wizebotSettingsPreview .item { min-width: 0; overflow-wrap: anywhere; }
-#wizebotSettingsPreview .import-issue { border-color: var(--warn); color: var(--warn); }
-.wizebot-rank { padding: 12px; border: 1px solid var(--line, #29232b); border-radius: 12px; }
-.wizebot-rank h3 { margin: 0 0 8px; font-size: 14px; }
-.wizebot-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
-@media (max-width: 520px) { .wizebot-import .row { align-items: stretch; flex-direction: column; } .wizebot-import .row > * { width: 100%; } }
 /* Privacy policy page */
 .privacy-body { min-height: 100vh; }
 .privacy-brand { color: var(--text); text-decoration: none; }

@@ -12,7 +12,7 @@
     try { var l = localStorage.getItem('bot_lang'); if (!l) { var n = String(navigator.language || 'ru').toLowerCase(); l = n.indexOf('uk') === 0 ? 'uk' : (n.indexOf('ru') === 0 || n.indexOf('be') === 0) ? 'ru' : 'en'; }
       if (l !== 'ru') { document.documentElement.style.visibility = 'hidden'; setTimeout(function () { document.documentElement.style.visibility = ''; }, 3000); } } catch (e) { /* не страшно */ }
   </script>
-  <link rel="stylesheet" href="style.css?v=settings-import-20261213">
+  <link rel="stylesheet" href="style.css?v=stats-no-wizebot-20261213">
   <link rel="stylesheet" href="admin.css?v=admin-logs-20261213">
   <link rel="stylesheet" href="theme.css?v=dashboard-theme-cards-20261212">
   <link rel="stylesheet" href="layout.css?v=dashboard-ui-20261212">
@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=wize-config-move-20261213"></script>
+  <script type="module" src="app.js?v=stats-no-wizebot-20261213"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -248,19 +248,6 @@
               <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="hint">Считаются сообщения зрителей и модераторов, пока бот на канале включён, за всё время с обновления бота. Сообщения известных ботов (nightbot, streamelements и других) не учитываются. В списке хранятся самые активные зрители (до 1500), в графике 14 суток.</p></details>
             </div>
 
-            <div class="card">
-              <h2>Перенос статистики из WizeBot</h2>
-              <p class="hint">Импортируются сообщения, время просмотра, валюта, ранги и уровни — до 100 зрителей на рейтинг. Ключ используется один раз и не сохраняется. Балансы валюты будут видны здесь; в боте пока нет команд и покупок за эту валюту.</p>
-              <form id="wizebotImportForm" class="wizebot-import">
-                <label for="wizebotApiKey">API-ключ WizeBot</label>
-                <div class="row">
-                  <input id="wizebotApiKey" type="password" autocomplete="off" maxlength="128" required placeholder="Вставьте ключ WizeBot">
-                  <button id="wizebotImportButton" class="btn primary" type="submit">Перенести</button>
-                </div>
-                <p id="wizebotImportStatus" class="muted small" aria-live="polite"></p>
-              </form>
-              <div id="wizebotImported" class="wizebot-imported"></div>
-            </div>
           </div>
 
           <!-- Valorant -->
