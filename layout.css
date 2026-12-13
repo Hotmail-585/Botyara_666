@@ -17,6 +17,8 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
   }
   .panel > .pagehead, .panel > .hint-card, .panel > .sumgrid, .panel > .stats, .panel > .ov-foot, .panel > .span2 { grid-column: 1 / -1; }
+  /* The music app is one complete page inside the dashboard panel. */
+  #panel-music > #mu-gate, #panel-music > #mu-app { grid-column: 1 / -1; min-width: 0; }
   .pagehead { margin-bottom: 0; }
   .panel > .card { align-self: start; min-width: 0; }
 
@@ -167,6 +169,7 @@
   .panel > .stats,
   .panel > .ov-foot,
   .panel > .span2 { grid-column: 1 / -1; }
+  #panel-music > #mu-gate, #panel-music > #mu-app { grid-column: 1 / -1; min-width: 0; }
   #panel-overview:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
   #panel-overview > .ov-hero,
   #panel-overview > .sumgrid { grid-column: 1 / -1; }
