@@ -9,7 +9,6 @@ import { config } from './config.js';
 import { initFx } from './fx.js?v=stars-only-always-20261210';
 import { CHANGELOG } from './changelog.js';
 import { initMusic, consumeMusicReturn } from './music-ui.js';
-import { QUICK, answer as assistAnswer } from './assistant.js?v=settings-load-fix-20261209';
 import {
   LIMITS, TOKEN_PATTERN,
   validateValorantName, validateTag, validateRegion, validateCommandName,
@@ -727,59 +726,17 @@ function openNews() {
   if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
 }
 
-function assistCtx() {
-  return { ch: S?.channel || null, predLink: S?.predLink, isOwn: S ? isOwn() : false };
-}
-
-function assistAdd(cls, nodes, top) {
-  const log = $('assistLog');
-  const m = el('div', { class: 'msg ' + cls }, nodes);
-  log.append(m);
-  if (top) log.scrollTop = 0; else log.scrollTop = log.scrollHeight;
-  return m;
-}
-
-function assistChips(list, go) {
-  const box = el('div', { class: 'chips' });
-  for (const g of go || []) {
-    if (g.action === 'support') { box.append(el('button', { class: 'chip go', type: 'button', text: g.label, onclick: () => setAssistMode('support') })); continue; }
-    box.append(el('button', { class: 'chip go', type: 'button', text: g.label, onclick: () => {
-      if (S?.channel) { onNavClick(g.panel); if (window.innerWidth <= 520) closeAssistant(); } else toast('Сначала откройте кабинет канала', 'err');
-    } }));
-  }
-  for (const q of list || []) box.append(el('button', { class: 'chip', type: 'button', text: q, onclick: () => assistAsk(q) }));
-  return box;
-}
-
-function assistAsk(text) {
-  const q = String(text || '').trim().slice(0, 200);
-  if (!q) return;
-  assistAdd('me', [document.createTextNode(q)]);
-  const r = assistAnswer(q, assistCtx());
-  const nodes = [el('b', { text: r.title })];
-  for (const line of r.lines) nodes.push(el('p', { text: line }));
-  if ((r.go && r.go.length) || (r.more && r.more.length)) nodes.push(assistChips(r.more, r.go));
-  assistAdd('bot', nodes);
-}
-
-function openAssistantIntro() {
-  assistAdd('bot', [
-    el('b', { text: 'Привет! Я помогу разобраться с кабинетом.' }),
-    el('p', { text: 'Я не нейросеть, а помощник с готовыми подсказками: отвечаю про команды, фильтры, очки, предсказания и могу проверить, что у вас ещё не настроено. Если ответа нет, можно написать в поддержку.' }),
-    assistChips(QUICK, [{ label: 'Написать в поддержку', action: 'support' }]),
-  ], true);
-}
-
-function openAssistant() {
+function openSupport() {
   $('assist').hidden = false;
   $('assistBtn').hidden = true;
-  const focusInput = () => { if (window.innerWidth > 520) $('assistInput').focus(); };
-  if (assistMode === 'support') { renderSupport(); updateSupportPip(); focusInput(); return; }
-  if (!$('assistLog').childElementCount) openAssistantIntro();
-  focusInput();
+  $('assistTitle').textContent = 'Поддержка';
+  $('assistSub').textContent = 'сообщение владельцу бота';
+  renderSupport();
+  updateSupportPip();
+  if (window.innerWidth > 520) $('assistInput').focus();
 }
 
-function closeAssistant() {
+function closeSupport() {
   $('assist').hidden = true;
   updateSupportPip();
   $('assistBtn').hidden = false;
@@ -790,7 +747,6 @@ function closeAssistant() {
 
 const SUPPORT_SEEN_KEY = 'bot_support_seen';
 const SUPPORT_TEXT_MAX = 1000;
-let assistMode = 'help';
 let supportTimer = null;
 
 function growInput() {
@@ -821,7 +777,7 @@ function markSupportSeen() {
 }
 
 function updateSupportPip() {
-  const open = !$('assist').hidden && assistMode === 'support';
+  const open = !$('assist').hidden;
   if (open) markSupportSeen();
   $('assistPip').hidden = open || supportUnread() === 0;
 }
@@ -871,13 +827,12 @@ function fmtWhen(ms) {
 }
 
 function renderSupport() {
-  if (assistMode !== 'support') return;
   const log = $('assistLog');
   log.textContent = '';
   const add = (cls, nodes) => log.append(el('div', { class: 'msg ' + cls }, nodes));
   add('bot', [
     el('b', { text: 'Поддержка' }),
-    el('p', { text: 'Опишите проблему или вопрос. Сообщение придёт владельцу бота, а ответ появится здесь. Если вы закроете окно, на кнопке ассистента загорится красная точка.' }),
+    el('p', { text: 'Опишите проблему или вопрос. Сообщение придёт владельцу бота в Telegram, а ответ появится здесь.' }),
   ]);
   if (!S || !S.uid) {
     add('sys', [document.createTextNode('Чтобы написать в поддержку, войдите в кабинет через Twitch.')]);
@@ -895,21 +850,6 @@ function renderSupport() {
     add('me wait', [el('span', { class: 'txt', text: p.text }), el('span', { class: 'meta', text: late ? 'в очереди: бот сейчас не отвечает, сообщение отправится, когда он включится' : 'отправляется…' })]);
   }
   log.scrollTop = log.scrollHeight;
-}
-
-function setAssistMode(mode) {
-  assistMode = mode === 'support' ? 'support' : 'help';
-  const sup = assistMode === 'support';
-  $('assistTitle').textContent = sup ? 'Поддержка' : 'Ассистент';
-  $('assistSub').textContent = sup ? 'сообщение владельцу бота' : 'подсказки по кабинету и командам';
-  $('assistSwitch').textContent = sup ? 'К ассистенту' : 'Написать в поддержку';
-  const inp = $('assistInput');
-  inp.maxLength = sup ? SUPPORT_TEXT_MAX : 200;
-  inp.placeholder = sup ? 'Опишите проблему…' : 'Спросите про команды…';
-  inp.setAttribute('aria-label', sup ? 'Сообщение в поддержку' : 'Вопрос ассистенту');
-  if (sup) { renderSupport(); } else { $('assistLog').textContent = ''; openAssistantIntro(); }
-  updateSupportPip();
-  if (window.innerWidth > 520) inp.focus();
 }
 
 async function sendSupport(raw) {
@@ -941,22 +881,17 @@ function initExtras() {
   $('newsBtn').addEventListener('click', openNews);
   $('newsClose').addEventListener('click', () => $('newsDlg').close());
   $('newsDlg').addEventListener('click', (e) => { if (e.target === $('newsDlg')) $('newsDlg').close(); });
-  $('assistBtn').addEventListener('click', openAssistant);
-  $('assistClose').addEventListener('click', closeAssistant);
+  $('assistBtn').addEventListener('click', openSupport);
+  $('assistClose').addEventListener('click', closeSupport);
   $('assistForm').addEventListener('submit', (e) => {
     e.preventDefault();
-    const v = $('assistInput').value;
-    if (assistMode === 'support') { sendSupport(v); return; }
-    $('assistInput').value = '';
-    growInput();
-    assistAsk(v);
+    sendSupport($('assistInput').value);
   });
   $('assistInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('assistForm').requestSubmit(); }
   });
   $('assistInput').addEventListener('input', growInput);
-  bindIfPresent('assistSwitch', 'click', () => setAssistMode(assistMode === 'support' ? 'help' : 'support'));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('assist').hidden && !$('newsDlg').open) closeAssistant(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('assist').hidden && !$('newsDlg').open) closeSupport(); });
 }
 
 // Плитки и заголовок на обзоре
