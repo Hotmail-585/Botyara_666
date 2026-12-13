@@ -54,8 +54,11 @@ code { background: #1a0e10; border-color: #3a1a1e; color: #ffb3b8; border-radius
 .btn.primary:hover:not(:disabled), .btn.twitch:hover:not(:disabled) { background: linear-gradient(180deg, #ff5a65, #f02a37); border-color: #ff5a65; box-shadow: 0 0 30px rgba(255, 45, 58, .55), inset 0 1px 0 rgba(255, 255, 255, .25); }
 .btn.ghost { background: transparent; }
 .btn.danger { color: var(--danger); border-color: rgba(255, 91, 102, .4); }
-input[type=text], input[type=number], select, textarea { background: #09090b; border-color: #2e1c1f; border-radius: 6px; }
-input[type=text]:focus, input[type=number]:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 45, 58, .2); }
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea {
+  background: var(--bg); border-color: var(--border); border-radius: 8px;
+}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):focus,
+select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .field > span { text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; font-weight: 700; }
 
 /* Переключатель */
