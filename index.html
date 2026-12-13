@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=settings-import-20261213"></script>
+  <script type="module" src="app.js?v=settings-location-20261213"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -183,6 +183,7 @@
           <button class="navbtn" type="button" data-nav="pred"><svg class="ico" aria-hidden="true"><use href="#i-crystal"/></svg><span>Предсказания</span></button>
           <button class="navbtn" type="button" data-nav="music" hidden><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg><span>Музыка</span></button>
           <div id="navGroupManage" class="navgroup">Управление</div>
+          <button class="navbtn" type="button" data-nav="settings"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Настройки</span></button>
           <button class="navbtn" type="button" data-nav="mods"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg><span>Модераторы</span></button>
           <button id="navMore" class="navbtn navmore" type="button" aria-expanded="false" aria-controls="sideNav"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Ещё</span></button>
         </nav>
@@ -215,6 +216,33 @@
             <div id="summary" class="sumgrid" aria-label="Разделы кабинета"></div>
 
             <p class="ov-foot">«Выйти» закрывает кабинет только на этом устройстве, настройки бота остаются. Отключить бота от канала: <code>!leave</code> в чате бота.</p>
+          </div>
+
+          <!-- Настройки Twitch-панели -->
+          <div id="panel-settings" class="panel" data-panel="settings" hidden>
+            <div class="pagehead">
+              <h1>Настройки Twitch-панели</h1>
+              <p>Перенос настроек и интеграции для вашего канала</p>
+            </div>
+            <div class="card">
+              <h2>Перенос настроек из WizeBot</h2>
+              <p class="muted">В найденной документации API WizeBot есть данные канала и рейтинги, но нет выгрузки команд и таймеров. Подготовьте JSON по примеру ниже. Сначала появится предпросмотр; существующие настройки не перезаписываются.</p>
+              <div class="row wizebot-settings-tools">
+                <label class="field grow"><span>Файл настроек</span><input id="wizebotSettingsFile" type="file" accept=".json,application/json"></label>
+                <button id="wizebotSettingsTemplate" class="btn" type="button">Скачать шаблон</button>
+                <button id="wizebotSettingsPreviewButton" class="btn" type="button">Проверить импорт</button>
+              </div>
+              <label class="field"><span>Данные настроек JSON</span><textarea id="wizebotSettingsJson" rows="7" spellcheck="false" placeholder='{"commands":[{"name":"!discord","text":"Наш Discord: {user}","aliases":["!ds"],"permission":"all","cooldown":10}],"timers":["Не забудьте подписаться!"]}'></textarea></label>
+              <details class="info"><summary title="Пример формата" aria-label="Пример формата">Пример формата</summary><pre><code>{
+  "commands": [
+    { "name": "!discord", "text": "Наш Discord: {user}", "aliases": ["!ds"], "permission": "all", "cooldown": 10 }
+  ],
+  "timers": ["Не забудьте подписаться!"]
+}</code></pre></details>
+              <p id="wizebotSettingsStatus" class="hint" aria-live="polite"></p>
+              <ul id="wizebotSettingsPreview" class="list" hidden></ul>
+              <button id="wizebotSettingsApply" class="btn primary" type="button" disabled>Добавить выбранные настройки</button>
+            </div>
           </div>
 
           <!-- Статистика чата -->
@@ -329,25 +357,6 @@
           <!-- Команды -->
           <div id="panel-commands" class="panel" data-panel="commands" hidden>
       <!-- Команды -->
-      <div class="card">
-        <h2>Импорт команд и авто-сообщений</h2>
-        <p class="muted">В найденной документации API WizeBot есть данные канала и рейтинги, но нет выгрузки команд и таймеров. Для их переноса подготовьте JSON по примеру ниже. Сначала появится предпросмотр; существующие настройки не перезаписываются.</p>
-        <div class="row wizebot-settings-tools">
-          <label class="field grow"><span>Файл настроек</span><input id="wizebotSettingsFile" type="file" accept=".json,application/json"></label>
-          <button id="wizebotSettingsTemplate" class="btn" type="button">Скачать шаблон</button>
-          <button id="wizebotSettingsPreviewButton" class="btn" type="button">Проверить импорт</button>
-        </div>
-        <label class="field"><span>Данные настроек JSON</span><textarea id="wizebotSettingsJson" rows="7" spellcheck="false" placeholder='{"commands":[{"name":"!discord","text":"Наш Discord: {user}","aliases":["!ds"],"permission":"all","cooldown":10}],"timers":["Не забудьте подписаться!"]}'></textarea></label>
-        <details class="info"><summary title="Пример формата" aria-label="Пример формата">Пример формата</summary><pre><code>{
-  "commands": [
-    { "name": "!discord", "text": "Наш Discord: {user}", "aliases": ["!ds"], "permission": "all", "cooldown": 10 }
-  ],
-  "timers": ["Не забудьте подписаться!"]
-}</code></pre></details>
-        <p id="wizebotSettingsStatus" class="hint" aria-live="polite"></p>
-        <ul id="wizebotSettingsPreview" class="list" hidden></ul>
-        <button id="wizebotSettingsApply" class="btn primary" type="button" disabled>Добавить выбранные настройки</button>
-      </div>
       <div class="card">
         <h2>Свои команды</h2>
         <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="muted">Зритель пишет команду, бот отвечает текстом. Для каждой команды можно выбрать, кто её вызывает, кулдаун и алиасы (другие названия той же команды).</p></details>

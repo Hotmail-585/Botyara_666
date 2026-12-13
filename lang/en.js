@@ -1,6 +1,10 @@
 // Словарь интерфейса: English. Ключ = русский текст, значение = перевод. Правила в i18n.js.
 export default {
- "В разделе «Команды» можно импортировать команды и авто-сообщения из JSON: сначала проверьте предпросмотр, существующие настройки не перезаписываются.": "Import commands and auto-messages from JSON in the “Commands” section. Review the preview first; existing settings won’t be overwritten.",
+ "В настройках Twitch-панели можно перенести команды и авто-сообщения из WizeBot через JSON: сначала проверьте предпросмотр, существующие настройки не перезаписываются.": "Move commands and auto-messages from WizeBot into the Twitch panel settings using JSON. Review the preview first; existing settings won’t be overwritten.",
+ "Настройки": "Settings",
+ "Настройки Twitch-панели": "Twitch panel settings",
+ "Перенос настроек и интеграции для вашего канала": "Move settings and integrations for your channel",
+ "Перенос настроек из WizeBot": "Move settings from WizeBot",
  "В админ-панели появились логи сообщений и команд, системных событий, модерации и действий администратора. Хранятся последние записи каждого типа.": "The admin panel now has logs for chat messages and commands, system events, moderation and administrator actions. The latest entries of each type are kept.",
  "!8ball вопрос": "!8ball question",
  "!buy номер": "!buy number",
