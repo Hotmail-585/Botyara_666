@@ -59,8 +59,8 @@ async function ensureKey() {
   key = k;
 }
 const P = (sub) => ref(db, `musicPlayer/${key}/${sub}`);
-const obsUrl = () => new URL('music-obs.html?k=' + key, REDIRECT || location.href).href;
-const dockUrl = () => new URL('music-dock.html?k=' + key, REDIRECT || location.href).href;
+const obsUrl = () => new URL('music-obs.html?k=' + key + '&v=music-yandex-20261213', REDIRECT || location.href).href;
+const dockUrl = () => new URL('music-dock.html?k=' + key + '&v=music-yandex-20261213', REDIRECT || location.href).href;
 
 // ───── вкладки ─────
 const TABS = [['conn', 'Подключение'], ['queue', 'Очередь и управление'], ['set', 'Настройки'], ['pl', 'Плейлисты'], ['ban', 'Баны'], ['hist', 'История']];
@@ -188,7 +188,7 @@ function renderNow() {
   $('bPlay').style.display = control.stopped ? '' : 'none'; $('bStop').style.display = control.stopped ? 'none' : '';
 }
 function renderQueue() {
-  $('queue').innerHTML = queue.length ? queue.map((i) => `<div class="item"><div class="t"><b>${esc(i.title)}${i.status === 'playing' ? '<span class="tag">играет</span>' : ''}${i.src === 'sc' ? '<span class="tag">SoundCloud</span>' : ''}</b><span class="mute">${esc(i.from)}${i.channel ? ' · ' + esc(i.channel) : ''}</span></div>` +
+  $('queue').innerHTML = queue.length ? queue.map((i) => `<div class="item"><div class="t"><b>${esc(i.title)}${i.status === 'playing' ? '<span class="tag">играет</span>' : ''}${i.src === 'sc' ? '<span class="tag">SoundCloud</span>' : ''}${i.src === 'ym' ? '<span class="tag">Яндекс Музыка</span>' : ''}</b><span class="mute">${esc(i.from)}${i.channel ? ' · ' + esc(i.channel) : ''}</span></div>` +
     `<button class="b g" title="Убрать" data-rm="${esc(i.key)}">✕</button><button class="b g" title="Забанить трек" data-bt="${esc(i.key)}">🚫</button>${String(i.from).startsWith('📂') ? '' : `<button class="b g" title="Забанить зрителя" data-bu="${esc(i.key)}">👤</button>`}</div>`).join('') : 'пусто';
   renderNow();
 }
@@ -196,6 +196,16 @@ function renderQueue() {
 // ───── YouTube-хелперы ─────
 const extractVideoId = (t) => { const m = String(t).match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(String(t).trim()) ? String(t).trim() : null); };
 const extractPlaylistId = (t) => { const m = String(t).match(/[?&]list=([A-Za-z0-9_-]+)/); return m ? m[1] : null; };
+const extractYandexTrack = (t) => {
+  const s = String(t || '');
+  let m = s.match(/music\.yandex\.(?:ru|by|kz|com)\/iframe\/(?:#)?track\/(\d+)(?:\/(\d+))?/i);
+  if (m) return { trackId: m[1], albumId: m[2] || '' };
+  m = s.match(/music\.yandex\.(?:ru|by|kz|com)\/album\/(\d+)\/track\/(\d+)/i);
+  if (m) return { trackId: m[2], albumId: m[1] };
+  m = s.match(/music\.yandex\.(?:ru|by|kz|com)\/track\/(\d+)/i);
+  return m ? { trackId: m[1], albumId: '' } : null;
+};
+const yandexEmbedUrl = ({ trackId, albumId }) => `https://music.yandex.ru/iframe/#track/${trackId}${albumId ? `/${albumId}` : ''}`;
 async function videoInfo(id) {
   try { const r = await fetch(`https://www.youtube.com/oembed?url=https://youtube.com/watch?v=${id}&format=json`); if (r.ok) { const d = await r.json(); return { title: d.title, channel: d.author_name }; } } catch (e) { /* */ }
   return null;
@@ -223,8 +233,15 @@ async function scInfo(text) {
   return r.json();
 }
 async function addManual() {
-  const st = $('manualSt'); const raw = $('manual').value; const id = extractVideoId(raw);
+  const st = $('manualSt'); const raw = $('manual').value; const id = extractVideoId(raw); const ym = extractYandexTrack(raw);
   const say = (m, ok) => { st.className = 'mute ' + (ok ? 'ok' : 'err'); st.textContent = m; };
+  if (ym) {
+    const ymId = `ym_${ym.trackId}`;
+    if (bans.tracks[ymId]) return say('Этот трек в бане');
+    try { await push(P('queue'), { id: ymId, title: `Яндекс Музыка · ${ym.trackId}`, channel: 'Яндекс Музыка', from: 'Стример', ts: Date.now(), status: 'approved', source: 'manual', src: 'ym', url: yandexEmbedUrl(ym), yandexTrackId: ym.trackId, yandexAlbumId: ym.albumId }); $('manual').value = ''; say('Добавлено в очередь', true); }
+    catch (e) { say('Не удалось: ' + e.message); }
+    return;
+  }
   if (/soundcloud\.com/i.test(raw)) {
     say('Проверяю SoundCloud…', true);
     try {
@@ -236,7 +253,7 @@ async function addManual() {
     } catch (e) { say('Не удалось: ' + e.message); }
     return;
   }
-  if (!id) return say('Не похоже на ссылку YouTube или SoundCloud');
+  if (!id) return say('Не похоже на ссылку YouTube, SoundCloud или Яндекс Музыки');
   if (bans.tracks[id]) return say('Этот трек в бане');
   const info = (await videoInfo(id)) || { title: 'YouTube track', channel: '' };
   try { await push(P('queue'), { id, title: String(info.title).slice(0, 200), channel: String(info.channel || '').slice(0, 100), from: 'Стример', ts: Date.now(), status: 'approved', source: 'manual' }); $('manual').value = ''; say('Добавлено', true); } catch (e) { say(e.message); }
@@ -251,7 +268,7 @@ function fillCfg() {
   val('cfgTrack', has ? (cfg.trackReward || '') : 'Заказать песню'); val('cfgTrackCost', cfg.trackCost || 500);
   val('cfgPl', cfg.playlistReward || ''); val('cfgPlCost', cfg.playlistCost || 1000); val('cfgMaxPl', cfg.maxPlTracks || 10);
   val('cfgDur', cfg.maxDurationMin ?? 10); val('cfgMaxQ', cfg.maxQueue || 50); val('cfgMaxU', cfg.maxPerUser || 5);
-  chk('cfgAge', cfg.blockAgeRestricted !== false); chk('cfgEmb', cfg.requireEmbeddable !== false); chk('cfgChat', cfg.chatReplies !== false); chk('cfgSc', cfg.allowSoundcloud !== false);
+  chk('cfgAge', cfg.blockAgeRestricted !== false); chk('cfgEmb', cfg.requireEmbeddable !== false); chk('cfgChat', cfg.chatReplies !== false); chk('cfgSc', cfg.allowSoundcloud !== false); chk('cfgYm', cfg.allowYandex !== false);
 }
 function setupSettings() {
   $('cfgSave').onclick = async () => {
@@ -260,7 +277,7 @@ function setupSettings() {
         trackReward: $('cfgTrack').value.trim().slice(0, 45), trackCost: clampN($('cfgTrackCost').value, 1, 1000000, 500),
         playlistReward: $('cfgPl').value.trim().slice(0, 45), playlistCost: clampN($('cfgPlCost').value, 1, 1000000, 1000), maxPlTracks: clampN($('cfgMaxPl').value, 1, 50, 10),
         maxDurationMin: clampN($('cfgDur').value, 0, 600, 10), maxQueue: clampN($('cfgMaxQ').value, 1, 200, 50), maxPerUser: clampN($('cfgMaxU').value, 1, 50, 5),
-        blockAgeRestricted: $('cfgAge').checked, requireEmbeddable: $('cfgEmb').checked, chatReplies: $('cfgChat').checked, allowSoundcloud: $('cfgSc').checked,
+        blockAgeRestricted: $('cfgAge').checked, requireEmbeddable: $('cfgEmb').checked, chatReplies: $('cfgChat').checked, allowSoundcloud: $('cfgSc').checked, allowYandex: $('cfgYm').checked,
       });
       $('cfgSt').className = 'ok'; $('cfgSt').textContent = 'Сохранено. Бот обновит награды в течение пары секунд.';
     } catch (e) { $('cfgSt').className = 'err'; $('cfgSt').textContent = e.message; }
@@ -323,7 +340,7 @@ async function banUser(name) {
 function setupBans() {
   $('banUAdd').onclick = async () => { await banUser($('banU').value); $('banU').value = ''; };
   $('banTAdd').onclick = async () => {
-    const raw = $('banT').value; let id = extractVideoId(raw);
+    const raw = $('banT').value; let id = extractVideoId(raw); const ym = extractYandexTrack(raw); if (ym) id = `ym_${ym.trackId}`;
     if (/soundcloud\.com/i.test(raw)) { try { const d = await scInfo(raw); id = d.error ? null : d.id; } catch (e) { id = null; } }
     if (!id) return; await banTrack(id); $('banT').value = '';
   };

@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=support-only-20261213"></script>
+  <script type="module" src="app.js?v=music-yandex-20261213"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -578,7 +578,7 @@
                     </div>
                     <div class="card">
                       <h2>Добавить вручную</h2>
-                      <div class="row"><input type="text" id="mu-manual" placeholder="Ссылка на YouTube или SoundCloud"><button class="b" id="mu-manualAdd">Добавить</button></div>
+                      <div class="row"><input type="text" id="mu-manual" placeholder="Ссылка на YouTube, SoundCloud или Яндекс Музыку"><button class="b" id="mu-manualAdd">Добавить</button></div>
                       <div class="mute" id="mu-manualSt"></div>
                     </div>
                     <div class="card"><h2>Очередь</h2><div id="mu-queue" class="mute">пусто</div></div>
@@ -597,12 +597,14 @@
                       <h2>Что не пропускать</h2>
                       <div class="row"><label><input type="checkbox" id="mu-cfgAge"> видео с возрастным ограничением 18+ (YouTube)</label></div>
                       <div class="row"><label><input type="checkbox" id="mu-cfgEmb"> видео, которые нельзя встроить (в OBS они всё равно не играют)</label></div>
-                      <div class="row"><label style="width:260px">Максимальная длительность, мин (0 = без лимита)</label><input type="number" id="mu-cfgDur" min="0" max="600" style="max-width:110px"></div>
+                      <div class="row"><label style="width:260px">Максимальная длительность YouTube/SoundCloud, мин (0 = без лимита)</label><input type="number" id="mu-cfgDur" min="0" max="600" style="max-width:110px"></div>
                       <div class="row"><label style="width:260px">Макс. треков в очереди</label><input type="number" id="mu-cfgMaxQ" min="1" max="200" style="max-width:110px"></div>
                       <div class="row"><label style="width:260px">Макс. треков от одного зрителя</label><input type="number" id="mu-cfgMaxU" min="1" max="50" style="max-width:110px"></div>
                       <div class="row"><label><input type="checkbox" id="mu-cfgSc"> разрешить треки SoundCloud (одиночные треки; плейлисты только с YouTube)</label></div>
+                      <div class="row"><label><input type="checkbox" id="mu-cfgYm"> разрешить заказы из Яндекс Музыки (в OBS нужен ручной переход к следующему треку)</label></div>
+                      <p class="mute">Подходят ссылки на трек из Яндекс Музыки или код iframe из меню «Поделиться». Управление встроенным плеером нельзя передать панели: громкость и пауза — внутри плеера, следующий трек — кнопкой пропуска.</p>
                       <div class="row"><label><input type="checkbox" id="mu-cfgChat"> отвечать в чате («добавлено» / «отклонено: причина, баллы возвращены»)</label></div>
-                      <p class="mute">Отклонённый заказ отменяется, и Twitch возвращает баллы зрителю. Отметка 18+ берётся с YouTube: если видео не помечено возрастным ограничением, бот его не отличит.</p>
+                      <p class="mute">Отклонённый заказ отменяется, и Twitch возвращает баллы зрителю. Для Яндекс Музыки запуск, пауза и громкость управляются во встроенном плеере OBS; следующий трек нужно переключить вручную.</p>
                       <button class="b" id="mu-cfgSave">Сохранить</button> <span id="mu-cfgSt" class="mute"></span>
                     </div>
                     <div class="card">
