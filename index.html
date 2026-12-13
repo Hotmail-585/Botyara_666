@@ -12,7 +12,7 @@
     try { var l = localStorage.getItem('bot_lang'); if (!l) { var n = String(navigator.language || 'ru').toLowerCase(); l = n.indexOf('uk') === 0 ? 'uk' : (n.indexOf('ru') === 0 || n.indexOf('be') === 0) ? 'ru' : 'en'; }
       if (l !== 'ru') { document.documentElement.style.visibility = 'hidden'; setTimeout(function () { document.documentElement.style.visibility = ''; }, 3000); } } catch (e) { /* не страшно */ }
   </script>
-  <link rel="stylesheet" href="style.css?v=dark-only-20261210">
+  <link rel="stylesheet" href="style.css?v=settings-import-20261213">
   <link rel="stylesheet" href="admin.css?v=admin-logs-20261213">
   <link rel="stylesheet" href="theme.css?v=dashboard-theme-cards-20261212">
   <link rel="stylesheet" href="layout.css?v=dashboard-ui-20261212">
@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=admin-logs-20261213"></script>
+  <script type="module" src="app.js?v=settings-import-20261213"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -329,6 +329,25 @@
           <!-- Команды -->
           <div id="panel-commands" class="panel" data-panel="commands" hidden>
       <!-- Команды -->
+      <div class="card">
+        <h2>Импорт команд и авто-сообщений</h2>
+        <p class="muted">В найденной документации API WizeBot есть данные канала и рейтинги, но нет выгрузки команд и таймеров. Для их переноса подготовьте JSON по примеру ниже. Сначала появится предпросмотр; существующие настройки не перезаписываются.</p>
+        <div class="row wizebot-settings-tools">
+          <label class="field grow"><span>Файл настроек</span><input id="wizebotSettingsFile" type="file" accept=".json,application/json"></label>
+          <button id="wizebotSettingsTemplate" class="btn" type="button">Скачать шаблон</button>
+          <button id="wizebotSettingsPreviewButton" class="btn" type="button">Проверить импорт</button>
+        </div>
+        <label class="field"><span>Данные настроек JSON</span><textarea id="wizebotSettingsJson" rows="7" spellcheck="false" placeholder='{"commands":[{"name":"!discord","text":"Наш Discord: {user}","aliases":["!ds"],"permission":"all","cooldown":10}],"timers":["Не забудьте подписаться!"]}'></textarea></label>
+        <details class="info"><summary title="Пример формата" aria-label="Пример формата">Пример формата</summary><pre><code>{
+  "commands": [
+    { "name": "!discord", "text": "Наш Discord: {user}", "aliases": ["!ds"], "permission": "all", "cooldown": 10 }
+  ],
+  "timers": ["Не забудьте подписаться!"]
+}</code></pre></details>
+        <p id="wizebotSettingsStatus" class="hint" aria-live="polite"></p>
+        <ul id="wizebotSettingsPreview" class="list" hidden></ul>
+        <button id="wizebotSettingsApply" class="btn primary" type="button" disabled>Добавить выбранные настройки</button>
+      </div>
       <div class="card">
         <h2>Свои команды</h2>
         <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="muted">Зритель пишет команду, бот отвечает текстом. Для каждой команды можно выбрать, кто её вызывает, кулдаун и алиасы (другие названия той же команды).</p></details>
