@@ -1,7 +1,7 @@
 // Вкладка «Музыка» кабинета. Подгружается при первом открытии вкладки (app.js). Данные идут через сервер бота (fb.js).
 import { t, locale } from './i18n.js';
 import { config } from './config.js';
-import { ref, get, set, push, update, remove, serverTimestamp, getPublicConfig, apiBase } from './fb.js';
+import { ref, get, set, push, update, remove, serverTimestamp, getPublicConfig } from './fb.js';
 
 import { onValue as rawOnValue } from './fb.js';
 const $ = (id) => document.getElementById('mu-' + id);
@@ -14,6 +14,7 @@ let CLIENT_ID = '', YT_KEY = '', REDIRECT = '';
 let clientIdReady = Promise.resolve();
 let uid = null, nick = null, key = null, cfg = {}, queue = [], control = {}, plays = {}, bans = { users: {}, tracks: {} }, fb = {}, playlists = {}, status = null;
 let started = null, pendingReturn = null, isOwner = true;
+let isAdmin = false, actorNick = '', mods = [], rewardLead = '', channelRewards = [], editingReward = null;
 
 // Ответ Twitch после входа для музыки (?code=&state=). Вызывается из app.js до старта; чужой ответ не трогает.
 export function consumeMusicReturn() {
@@ -35,6 +36,7 @@ export function initMusic(opts) {
   if (started) { for (const f of offs) { try { f(); } catch { /* */ } } offs = []; for (const t of timers) clearInterval(t); timers = []; key = null; cfg = {}; queue = []; control = {}; plays = {}; bans = { users: {}, tracks: {} }; fb = {}; playlists = {}; status = null; $('gate').hidden = false; $('gate').textContent = 'Загрузка…'; $('app').hidden = true; }
   started = id;
   isOwner = opts.isOwner !== false;
+  isAdmin = opts.isAdmin === true; actorNick = opts.actorNick || ''; mods = Array.isArray(opts.mods) ? opts.mods : [];
   uid = opts.uid; nick = opts.nick; REDIRECT = opts.redirect; pendingReturn = opts.ret || null;
   clientIdReady = getPublicConfig().then((pub) => {
     if (typeof pub.twitchClientId === 'string' && /^[a-z0-9]{20,40}$/i.test(pub.twitchClientId)) CLIENT_ID = pub.twitchClientId;
@@ -59,11 +61,11 @@ async function ensureKey() {
   key = k;
 }
 const P = (sub) => ref(db, `musicPlayer/${key}/${sub}`);
-const obsUrl = () => new URL('music-obs.html?k=' + key + '&v=music-yandex-20261213', REDIRECT || location.href).href;
-const dockUrl = () => new URL('music-dock.html?k=' + key + '&v=music-yandex-20261213', REDIRECT || location.href).href;
+const obsUrl = () => new URL('music-obs.html?k=' + key + '&v=music-rewards-20261218', REDIRECT || location.href).href;
+const dockUrl = () => new URL('music-dock.html?k=' + key + '&v=music-rewards-20261218', REDIRECT || location.href).href;
 
 // ───── вкладки ─────
-const TABS = [['conn', 'Подключение'], ['queue', 'Очередь и управление'], ['set', 'Настройки'], ['pl', 'Плейлисты'], ['ban', 'Баны'], ['hist', 'История']];
+const TABS = [['conn', 'Подключение'], ['rewards', 'Награды Twitch'], ['queue', 'Очередь и управление'], ['set', 'Настройки'], ['pl', 'Плейлисты'], ['ban', 'Баны'], ['hist', 'История']];
 $('tabs').innerHTML = TABS.map(([id, t]) => `<button data-t="${id}">${t}</button>`).join('');
 function showTab(id) {
   document.querySelectorAll('#panel-music .mu-sec').forEach((s) => s.classList.toggle('on', s.id === 'mu-s-' + id));
@@ -88,7 +90,90 @@ function startApp() {
   onValue(P('fb'), (s) => { fb = s.val() || {}; renderPlaylists(); });
   onValue(P('playlists'), (s) => { playlists = s.val() || {}; renderPlaylists(); });
   onValue(ref(db, `musicStatus/${nick}`), (s) => { status = s.val(); renderStatus(); });
+  onValue(ref(db, `channelRewardLead/${nick}`), (s) => { rewardLead = s.val() || ''; renderRewardLead(); });
+  if (isOwner) onValue(ref(db, `channelMods/${nick}`), (s) => { mods = Object.keys(s.val() || {}); renderRewardLead(); });
+  setupRewardManager();
   bindPlayer(); setupSettings(); setupPlaylists(); setupBans(); setupAuth();
+}
+
+function renderRewardLead() {
+  const box = $('rewardLeadBox'); if (!box) return;
+  box.hidden = !isOwner;
+  const allowed = isOwner || isAdmin || actorNick === rewardLead;
+  $('rewardForm').hidden = !allowed;
+  $('rewardsRefresh').hidden = !allowed;
+  $('rewardsMsg').textContent = allowed ? '' : 'Управлять наградами может владелец, администратор сайта или назначенный главный модератор.';
+  $('rewardsList').hidden = !allowed;
+  const select = $('rewardLead'); if (!select) return;
+  const current = rewardLead;
+  select.innerHTML = '<option value="">Не назначен</option>' + mods.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  select.value = mods.includes(current) ? current : '';
+}
+
+function rewardRequest(action, extra = {}) {
+  return new Promise(async (resolve, reject) => {
+    const id = rndKey(16); let done = false;
+    const finish = (err, value) => { if (done) return; done = true; off(); clearTimeout(timer); err ? reject(err) : resolve(value); };
+    const off = onValue(ref(db, `musicRewardResults/${uid}`), (s) => { const v = s.val(); if (v?.id === id) finish(null, v); });
+    const timer = setTimeout(() => finish(new Error('Twitch не ответил. Проверьте, подключён ли бот к наградам канала.')), 30000);
+    try { await set(ref(db, `musicRewardRequests/${nick}/${uid}`), { id, action, createdAt: Date.now(), ...extra }); }
+    catch (e) { finish(e); }
+  });
+}
+
+function showRewardError(code) {
+  return ({ notlinked: 'Сначала владелец канала должен подключить Twitch к боту.', forbidden: 'Нет прав на управление наградами.', denied: 'Twitch отклонил запрос. Проверьте права подключённого аккаунта.', revoked: 'Доступ Twitch отозван: подключите канал заново.', network: 'Нет связи с Twitch.', twitch: 'Twitch не смог выполнить действие.', noaffiliate: 'Для наград нужен статус компаньона или партнёра Twitch.' })[code] || code || 'Неизвестная ошибка.';
+}
+
+function setupRewardManager() {
+  renderRewardLead();
+  $('rewardLeadSave').onclick = async () => {
+    const v = $('rewardLead').value;
+    try {
+      if (v) await set(ref(db, `channelRewardLead/${nick}`), v);
+      else await remove(ref(db, `channelRewardLead/${nick}`));
+      $('rewardLeadMsg').textContent = v ? `Назначен ${v}` : 'Главный модератор снят';
+    } catch (e) { $('rewardLeadMsg').textContent = e.message; }
+  };
+  $('rewardsRefresh').onclick = async () => {
+    const msg = $('rewardsMsg'); msg.textContent = 'Загружаю…';
+    try {
+      const r = await rewardRequest('list');
+      if (!r.ok) throw new Error(showRewardError(r.code));
+      channelRewards = r.rewards || []; renderRewardList(); msg.textContent = `Наград: ${channelRewards.length}`;
+    } catch (e) { msg.textContent = e.message; }
+  };
+  $('rewardsList').onclick = async (e) => {
+    const edit = e.target.dataset.edit, del = e.target.dataset.delete;
+    const reward = channelRewards.find((r) => r.id === (edit || del));
+    if (!reward) return;
+    if (edit) {
+      editingReward = reward; $('rewardName').value = reward.title; $('rewardCost').value = reward.cost;
+      $('rewardPrompt').value = reward.prompt || ''; $('rewardInput').checked = !!reward.is_user_input_required;
+      $('rewardFormTitle').textContent = 'Изменить награду'; $('rewardSave').textContent = 'Сохранить'; $('rewardCancel').hidden = false;
+    } else if (del && confirm(`Удалить награду «${reward.title}»?`)) {
+      try { const r = await rewardRequest('delete', { rewardId: reward.id }); if (!r.ok) throw new Error(showRewardError(r.code)); await $('rewardsRefresh').click(); }
+      catch (err) { $('rewardsMsg').textContent = err.message; }
+    }
+  };
+  const reset = () => { editingReward = null; $('rewardForm').reset(); $('rewardCost').value = 1000; $('rewardFormTitle').textContent = 'Добавить награду'; $('rewardSave').textContent = 'Добавить награду'; $('rewardCancel').hidden = true; };
+  $('rewardCancel').onclick = reset;
+  $('rewardForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const reward = { title: $('rewardName').value.trim(), cost: Number($('rewardCost').value), prompt: $('rewardPrompt').value.trim(), is_user_input_required: $('rewardInput').checked, is_enabled: true };
+    if (!reward.title || !Number.isInteger(reward.cost) || reward.cost < 1 || reward.cost > 1000000) return;
+    $('rewardSave').disabled = true; $('rewardsMsg').textContent = 'Сохраняю…';
+    try {
+      const r = await rewardRequest(editingReward ? 'edit' : 'create', { ...(editingReward ? { rewardId: editingReward.id } : {}), reward });
+      if (!r.ok) throw new Error(showRewardError(r.code));
+      reset(); await $('rewardsRefresh').click();
+    } catch (err) { $('rewardsMsg').textContent = err.message; }
+    finally { $('rewardSave').disabled = false; }
+  };
+}
+
+function renderRewardList() {
+  $('rewardsList').innerHTML = channelRewards.length ? channelRewards.map((r) => `<div class="item"><div class="t"><b>${esc(r.title)}</b><span class="mute">${Number(r.cost)} баллов${r.is_enabled ? '' : ' · выключена'}</span></div><div class="row"><button class="b g" data-edit="${esc(r.id)}">Изменить</button><button class="b g" data-delete="${esc(r.id)}">Удалить</button></div></div>`).join('') : '<div class="mute">Награды не найдены</div>';
 }
 
 async function rotateKey() {
@@ -188,7 +273,7 @@ function renderNow() {
   $('bPlay').style.display = control.stopped ? '' : 'none'; $('bStop').style.display = control.stopped ? 'none' : '';
 }
 function renderQueue() {
-  $('queue').innerHTML = queue.length ? queue.map((i) => `<div class="item"><div class="t"><b>${esc(i.title)}${i.status === 'playing' ? '<span class="tag">играет</span>' : ''}${i.src === 'sc' ? '<span class="tag">SoundCloud</span>' : ''}${i.src === 'ym' ? '<span class="tag">Яндекс Музыка</span>' : ''}</b><span class="mute">${esc(i.from)}${i.channel ? ' · ' + esc(i.channel) : ''}</span></div>` +
+  $('queue').innerHTML = queue.length ? queue.map((i) => `<div class="item"><div class="t"><b>${esc(i.title)}${i.status === 'playing' ? '<span class="tag">играет</span>' : ''}</b><span class="mute">${esc(i.from)}${i.channel ? ' · ' + esc(i.channel) : ''}</span></div>` +
     `<button class="b g" title="Убрать" data-rm="${esc(i.key)}">✕</button><button class="b g" title="Забанить трек" data-bt="${esc(i.key)}">🚫</button>${String(i.from).startsWith('📂') ? '' : `<button class="b g" title="Забанить зрителя" data-bu="${esc(i.key)}">👤</button>`}</div>`).join('') : 'пусто';
   renderNow();
 }
@@ -196,16 +281,6 @@ function renderQueue() {
 // ───── YouTube-хелперы ─────
 const extractVideoId = (t) => { const m = String(t).match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(String(t).trim()) ? String(t).trim() : null); };
 const extractPlaylistId = (t) => { const m = String(t).match(/[?&]list=([A-Za-z0-9_-]+)/); return m ? m[1] : null; };
-const extractYandexTrack = (t) => {
-  const s = String(t || '');
-  let m = s.match(/music\.yandex\.(?:ru|by|kz|com)\/iframe\/(?:#)?track\/(\d+)(?:\/(\d+))?/i);
-  if (m) return { trackId: m[1], albumId: m[2] || '' };
-  m = s.match(/music\.yandex\.(?:ru|by|kz|com)\/album\/(\d+)\/track\/(\d+)/i);
-  if (m) return { trackId: m[2], albumId: m[1] };
-  m = s.match(/music\.yandex\.(?:ru|by|kz|com)\/track\/(\d+)/i);
-  return m ? { trackId: m[1], albumId: '' } : null;
-};
-const yandexEmbedUrl = ({ trackId, albumId }) => `https://music.yandex.ru/iframe/#track/${trackId}${albumId ? `/${albumId}` : ''}`;
 async function videoInfo(id) {
   try { const r = await fetch(`https://www.youtube.com/oembed?url=https://youtube.com/watch?v=${id}&format=json`); if (r.ok) { const d = await r.json(); return { title: d.title, channel: d.author_name }; } } catch (e) { /* */ }
   return null;
@@ -228,32 +303,10 @@ async function playlistTracks(plId, max) {
   } while (tok && out.length < max);
   return out;
 }
-async function scInfo(text) {
-  const r = await fetch(`${apiBase()}/sc-info?url=${encodeURIComponent(String(text).trim())}`);
-  return r.json();
-}
 async function addManual() {
-  const st = $('manualSt'); const raw = $('manual').value; const id = extractVideoId(raw); const ym = extractYandexTrack(raw);
+  const st = $('manualSt'); const raw = $('manual').value; const id = extractVideoId(raw);
   const say = (m, ok) => { st.className = 'mute ' + (ok ? 'ok' : 'err'); st.textContent = m; };
-  if (ym) {
-    const ymId = `ym_${ym.trackId}`;
-    if (bans.tracks[ymId]) return say('Этот трек в бане');
-    try { await push(P('queue'), { id: ymId, title: `Яндекс Музыка · ${ym.trackId}`, channel: 'Яндекс Музыка', from: 'Стример', ts: Date.now(), status: 'approved', source: 'manual', src: 'ym', url: yandexEmbedUrl(ym), yandexTrackId: ym.trackId, yandexAlbumId: ym.albumId }); $('manual').value = ''; say('Добавлено в очередь', true); }
-    catch (e) { say('Не удалось: ' + e.message); }
-    return;
-  }
-  if (/soundcloud\.com/i.test(raw)) {
-    say('Проверяю SoundCloud…', true);
-    try {
-      const d = await scInfo(raw);
-      if (d.error) return say(d.error);
-      if (bans.tracks[d.id]) return say('Этот трек в бане');
-      await push(P('queue'), { id: d.id, title: d.title, channel: d.channel, from: 'Стример', ts: Date.now(), status: 'approved', source: 'manual', src: 'sc', url: d.url, thumb: d.thumb });
-      $('manual').value = ''; say('Добавлено', true);
-    } catch (e) { say('Не удалось: ' + e.message); }
-    return;
-  }
-  if (!id) return say('Не похоже на ссылку YouTube, SoundCloud или Яндекс Музыки');
+  if (!id) return say('Нужна ссылка на видео YouTube');
   if (bans.tracks[id]) return say('Этот трек в бане');
   const info = (await videoInfo(id)) || { title: 'YouTube track', channel: '' };
   try { await push(P('queue'), { id, title: String(info.title).slice(0, 200), channel: String(info.channel || '').slice(0, 100), from: 'Стример', ts: Date.now(), status: 'approved', source: 'manual' }); $('manual').value = ''; say('Добавлено', true); } catch (e) { say(e.message); }
@@ -268,7 +321,7 @@ function fillCfg() {
   val('cfgTrack', has ? (cfg.trackReward || '') : 'Заказать песню'); val('cfgTrackCost', cfg.trackCost || 500);
   val('cfgPl', cfg.playlistReward || ''); val('cfgPlCost', cfg.playlistCost || 1000); val('cfgMaxPl', cfg.maxPlTracks || 10);
   val('cfgDur', cfg.maxDurationMin ?? 10); val('cfgMaxQ', cfg.maxQueue || 50); val('cfgMaxU', cfg.maxPerUser || 5);
-  chk('cfgAge', cfg.blockAgeRestricted !== false); chk('cfgEmb', cfg.requireEmbeddable !== false); chk('cfgChat', cfg.chatReplies !== false); chk('cfgSc', cfg.allowSoundcloud !== false); chk('cfgYm', cfg.allowYandex !== false);
+  chk('cfgAge', cfg.blockAgeRestricted !== false); chk('cfgEmb', cfg.requireEmbeddable !== false); chk('cfgChat', cfg.chatReplies !== false);
 }
 function setupSettings() {
   $('cfgSave').onclick = async () => {
@@ -277,7 +330,7 @@ function setupSettings() {
         trackReward: $('cfgTrack').value.trim().slice(0, 45), trackCost: clampN($('cfgTrackCost').value, 1, 1000000, 500),
         playlistReward: $('cfgPl').value.trim().slice(0, 45), playlistCost: clampN($('cfgPlCost').value, 1, 1000000, 1000), maxPlTracks: clampN($('cfgMaxPl').value, 1, 50, 10),
         maxDurationMin: clampN($('cfgDur').value, 0, 600, 10), maxQueue: clampN($('cfgMaxQ').value, 1, 200, 50), maxPerUser: clampN($('cfgMaxU').value, 1, 50, 5),
-        blockAgeRestricted: $('cfgAge').checked, requireEmbeddable: $('cfgEmb').checked, chatReplies: $('cfgChat').checked, allowSoundcloud: $('cfgSc').checked, allowYandex: $('cfgYm').checked,
+        blockAgeRestricted: $('cfgAge').checked, requireEmbeddable: $('cfgEmb').checked, chatReplies: $('cfgChat').checked,
       });
       $('cfgSt').className = 'ok'; $('cfgSt').textContent = 'Сохранено. Бот обновит награды в течение пары секунд.';
     } catch (e) { $('cfgSt').className = 'err'; $('cfgSt').textContent = e.message; }
@@ -340,8 +393,7 @@ async function banUser(name) {
 function setupBans() {
   $('banUAdd').onclick = async () => { await banUser($('banU').value); $('banU').value = ''; };
   $('banTAdd').onclick = async () => {
-    const raw = $('banT').value; let id = extractVideoId(raw); const ym = extractYandexTrack(raw); if (ym) id = `ym_${ym.trackId}`;
-    if (/soundcloud\.com/i.test(raw)) { try { const d = await scInfo(raw); id = d.error ? null : d.id; } catch (e) { id = null; } }
+    const raw = $('banT').value; const id = extractVideoId(raw);
     if (!id) return; await banTrack(id); $('banT').value = '';
   };
   $('s-ban').onclick = async (e) => { const u = e.target.dataset.unu, t = e.target.dataset.unt; if (u) await remove(P(`bans/users/${u}`)); if (t) await remove(P(`bans/tracks/${t}`)); };

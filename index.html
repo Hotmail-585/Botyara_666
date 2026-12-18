@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=music-yandex-20261213"></script>
+  <script type="module" src="app.js?v=music-rewards-20261218"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -566,6 +566,26 @@
                     </div>
                   </section>
 
+                  <section id="mu-s-rewards" class="mu-sec">
+                    <div class="card">
+                      <h2>Награды канала Twitch</h2>
+                      <p class="mute">Добавлять и менять награды может владелец канала, администратор сайта и главный модератор. Запросы выполняются от имени подключённого аккаунта стримера.</p>
+                      <div id="mu-rewardLeadBox" class="row" hidden>
+                        <label>Главный модератор <select id="mu-rewardLead"></select></label>
+                        <button class="b g" id="mu-rewardLeadSave">Назначить</button><span id="mu-rewardLeadMsg" class="mute"></span>
+                      </div>
+                      <div class="row"><button class="b g" id="mu-rewardsRefresh">Обновить награды</button><span id="mu-rewardsMsg" class="mute"></span></div>
+                      <div id="mu-rewardsList"></div>
+                      <h3 id="mu-rewardFormTitle">Добавить награду</h3>
+                      <form id="mu-rewardForm" class="grid2">
+                        <label>Название <input id="mu-rewardName" maxlength="45" required></label>
+                        <label>Стоимость в баллах <input id="mu-rewardCost" type="number" min="1" max="1000000" value="1000" required></label>
+                        <label class="wide">Описание <input id="mu-rewardPrompt" maxlength="200"></label>
+                        <label><input id="mu-rewardInput" type="checkbox"> Требовать текст от зрителя</label>
+                        <div class="row"><button class="b" type="submit" id="mu-rewardSave">Добавить награду</button><button class="b g" type="button" id="mu-rewardCancel" hidden>Отмена</button></div>
+                      </form>
+                    </div>
+                  </section>
                   <section id="mu-s-queue" class="mu-sec">
                     <div class="card">
                       <h2>Сейчас</h2>
@@ -578,7 +598,7 @@
                     </div>
                     <div class="card">
                       <h2>Добавить вручную</h2>
-                      <div class="row"><input type="text" id="mu-manual" placeholder="Ссылка на YouTube, SoundCloud или Яндекс Музыку"><button class="b" id="mu-manualAdd">Добавить</button></div>
+                      <div class="row"><input type="text" id="mu-manual" placeholder="Ссылка на видео YouTube"><button class="b" id="mu-manualAdd">Добавить</button></div>
                       <div class="mute" id="mu-manualSt"></div>
                     </div>
                     <div class="card"><h2>Очередь</h2><div id="mu-queue" class="mute">пусто</div></div>
@@ -597,10 +617,9 @@
                       <h2>Что не пропускать</h2>
                       <div class="row"><label><input type="checkbox" id="mu-cfgAge"> видео с возрастным ограничением 18+ (YouTube)</label></div>
                       <div class="row"><label><input type="checkbox" id="mu-cfgEmb"> видео, которые нельзя встроить (в OBS они всё равно не играют)</label></div>
-                      <div class="row"><label style="width:260px">Максимальная длительность YouTube/SoundCloud, мин (0 = без лимита)</label><input type="number" id="mu-cfgDur" min="0" max="600" style="max-width:110px"></div>
+                      <div class="row"><label style="width:260px">Максимальная длительность YouTube, мин (0 = без лимита)</label><input type="number" id="mu-cfgDur" min="0" max="600" style="max-width:110px"></div>
                       <div class="row"><label style="width:260px">Макс. треков в очереди</label><input type="number" id="mu-cfgMaxQ" min="1" max="200" style="max-width:110px"></div>
                       <div class="row"><label style="width:260px">Макс. треков от одного зрителя</label><input type="number" id="mu-cfgMaxU" min="1" max="50" style="max-width:110px"></div>
-                      <div class="row"><label><input type="checkbox" id="mu-cfgSc"> разрешить треки SoundCloud (одиночные треки; плейлисты только с YouTube)</label></div>
                       <div class="row"><label><input type="checkbox" id="mu-cfgYm"> разрешить заказы из Яндекс Музыки (в OBS нужен ручной переход к следующему треку)</label></div>
                       <p class="mute">Подходят ссылки на трек из Яндекс Музыки или код iframe из меню «Поделиться». Управление встроенным плеером нельзя передать панели: громкость и пауза — внутри плеера, следующий трек — кнопкой пропуска.</p>
                       <div class="row"><label><input type="checkbox" id="mu-cfgChat"> отвечать в чате («добавлено» / «отклонено: причина, баллы возвращены»)</label></div>

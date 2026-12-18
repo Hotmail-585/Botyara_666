@@ -8,7 +8,7 @@ import { getLang, setLang, locale, t } from './i18n.js';
 import { config } from './config.js';
 import { initFx } from './fx.js?v=stars-only-always-20261210';
 import { CHANGELOG } from './changelog.js';
-import { initMusic, consumeMusicReturn } from './music-ui.js?v=music-yandex-20261213';
+import { initMusic, consumeMusicReturn } from './music-ui.js?v=music-rewards-20261218';
 import {
   LIMITS, TOKEN_PATTERN,
   validateValorantName, validateTag, validateRegion, validateCommandName,
@@ -1830,7 +1830,7 @@ function showPanel(name) {
   if (name === 'pred') { ensurePredSub(); renderPred(); }
   if (name === 'stats') { ensureStatsSub(); renderChatStats(); }
   if (name === 'music' && S.nick && S.active) {
-    initMusic({ uid: S.uid, nick: S.active, isOwner: isOwn(), redirect: redirectUri(), ret: isOwn() ? musicRet : null });
+    initMusic({ uid: S.uid, nick: S.active, actorNick: S.nick, isOwner: isOwn(), isAdmin: S.isAdmin, mods: isOwn() ? (S.mods || []) : [], redirect: redirectUri(), ret: isOwn() ? musicRet : null });
     musicRet = null;
   }
 }

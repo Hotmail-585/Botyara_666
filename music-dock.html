@@ -60,7 +60,7 @@
 
 <div class="card">
   <h2>Добавить трек</h2>
-  <div class="row"><input type="text" id="manual" placeholder="Ссылка на YouTube, SoundCloud или Яндекс Музыку"><button class="sm acc" id="manualAdd">＋</button></div>
+  <div class="row"><input type="text" id="manual" placeholder="Ссылка на видео YouTube"><button class="sm acc" id="manualAdd">＋</button></div>
   <div class="mute" id="manualSt"></div>
 </div>
 
@@ -82,7 +82,7 @@
 
 <script type="module">
 import { config } from './config.js';
-import { initApi, apiBase, setPlayerKey, startConnection, ref, onValue, get, push, update, remove } from './fb.js';
+import { initApi, setPlayerKey, startConnection, ref, onValue, get, push, update, remove } from './fb.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -110,19 +110,16 @@ onValue(P('state'), (s) => { state = s.val() || {}; renderNow(); });
 function renderNow() {
   const it = queue.find((i) => i.status === 'playing') || queue.find((i) => i.key === state.id);
   const alive = state.at && Date.now() - state.at < 40000;
-  const yandex = it?.src === 'ym';
   $('title').className = it ? '' : 'mute';
   $('title').textContent = it ? it.title : (control.stopped ? 'Остановлено' : 'Ничего не играет');
-  $('sub').innerHTML = (it ? `заказал(а): ${esc(it.from)}${state.dur ? ` · ${fmt(state.pos)} / ${fmt(state.dur)}` : ''}${yandex ? '<br>Яндекс Музыка: используйте управление во встроенном плеере OBS; следующий трек можно пропустить здесь.' : ''}` : '') + (alive ? '' : '<div class="err">Плеер в OBS не отвечает: добавлен ли источник «Браузер» со ссылкой на плеер?</div>');
+  $('sub').innerHTML = (it ? `заказал(а): ${esc(it.from)}${state.dur ? ` · ${fmt(state.pos)} / ${fmt(state.dur)}` : ''}` : '') + (alive ? '' : '<div class="err">Плеер в OBS не отвечает: добавлен ли источник «Браузер» со ссылкой на плеер?</div>');
   $('fill').style.width = state.dur ? Math.min(100, state.pos / state.dur * 100) + '%' : '0';
   $('curBans').style.display = it ? 'flex' : 'none';
   $('bPlay').style.display = control.stopped ? '' : 'none';
   $('bStop').style.display = control.stopped ? 'none' : '';
-  for (const id of ['bPause', 'bPrev', 'bBack10', 'bFwd10']) $(id).disabled = yandex;
-  $('vol').disabled = yandex;
 }
 function renderQueue() {
-  $('queue').innerHTML = queue.length ? queue.map((i) => `<div class="item"><div class="t"><b>${esc(i.title)}${i.status === 'playing' ? '<span class="tag">играет</span>' : ''}${i.src === 'sc' ? '<span class="tag">SoundCloud</span>' : ''}${i.src === 'ym' ? '<span class="tag">Яндекс Музыка</span>' : ''}</b><span class="mute">${esc(i.from)}</span></div>` +
+  $('queue').innerHTML = queue.length ? queue.map((i) => `<div class="item"><div class="t"><b>${esc(i.title)}${i.status === 'playing' ? '<span class="tag">играет</span>' : ''}</b><span class="mute">${esc(i.from)}</span></div>` +
     `<button class="sm" title="Убрать" data-rm="${esc(i.key)}">✕</button><button class="sm" title="Забанить трек" data-bt="${esc(i.key)}">🚫</button>${String(i.from).startsWith('📂') ? '' : `<button class="sm" title="Забанить зрителя" data-bu="${esc(i.key)}">👤</button>`}</div>`).join('') : 'пусто';
 }
 
@@ -193,48 +190,18 @@ $('paneBans').addEventListener('click', async (e) => {
 });
 $('banUAdd').onclick = async () => { await banUser($('banU').value); $('banU').value = ''; };
 $('banTAdd').onclick = async () => {
-  const raw = $('banT').value; let id = extractVideoId(raw); const ym = extractYandexTrack(raw); if (ym) id = `ym_${ym.trackId}`;
-  if (/soundcloud\.com/i.test(raw)) { try { const r = await fetch(`${apiBase()}/sc-info?url=${encodeURIComponent(raw.trim())}`); const d = await r.json(); id = d.error ? null : d.id; if (d.title) titles[d.id] = d.title; } catch (e) { id = null; } }
+  const raw = $('banT').value; const id = extractVideoId(raw);
   if (!id) return;
   await banTrack(id); $('banT').value = '';
 };
 
 // ───── ручное добавление ─────
 const extractVideoId = (t) => { const m = String(t).match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : (/^[A-Za-z0-9_-]{11}$/.test(String(t).trim()) ? String(t).trim() : null); };
-const extractYandexTrack = (t) => {
-  const s = String(t || '');
-  let m = s.match(/music\.yandex\.(?:ru|by|kz|com)\/iframe\/(?:#)?track\/(\d+)(?:\/(\d+))?/i);
-  if (m) return { trackId: m[1], albumId: m[2] || '' };
-  m = s.match(/music\.yandex\.(?:ru|by|kz|com)\/album\/(\d+)\/track\/(\d+)/i);
-  if (m) return { trackId: m[2], albumId: m[1] };
-  m = s.match(/music\.yandex\.(?:ru|by|kz|com)\/track\/(\d+)/i);
-  return m ? { trackId: m[1], albumId: '' } : null;
-};
 $('manualAdd').onclick = async () => {
   const st = $('manualSt'); const raw = $('manual').value;
   const say = (m, ok) => { st.className = 'mute ' + (ok ? 'ok' : 'err'); st.textContent = m; };
-  const ym = extractYandexTrack(raw);
-  if (ym) {
-    const ymId = `ym_${ym.trackId}`;
-    if (bans.tracks[ymId]) return say('Этот трек в бане');
-    const url = `https://music.yandex.ru/iframe/#track/${ym.trackId}${ym.albumId ? `/${ym.albumId}` : ''}`;
-    try { await push(P('queue'), { id: ymId, title: `Яндекс Музыка · ${ym.trackId}`, channel: 'Яндекс Музыка', from: 'Стример', ts: Date.now(), status: 'approved', source: 'manual', src: 'ym', url, yandexTrackId: ym.trackId, yandexAlbumId: ym.albumId }); $('manual').value = ''; say('Добавлено в очередь', true); }
-    catch (e) { say('Не удалось: ' + e.message); }
-    return;
-  }
-  if (/soundcloud\.com/i.test(raw)) {
-    say('Проверяю SoundCloud…', true);
-    try {
-      const r = await fetch(`${apiBase()}/sc-info?url=${encodeURIComponent(raw.trim())}`);
-      const d = await r.json();
-      if (d.error) return say(d.error);
-      await push(P('queue'), { id: d.id, title: d.title, channel: d.channel, from: 'Стример', ts: Date.now(), status: 'approved', source: 'manual', src: 'sc', url: d.url, thumb: d.thumb });
-      $('manual').value = ''; say('Добавлено', true);
-    } catch (e) { say('Не удалось: ' + e.message); }
-    return;
-  }
   const id = extractVideoId(raw);
-  if (!id) return say('Не похоже на ссылку YouTube, SoundCloud или Яндекс Музыки');
+  if (!id) return say('Нужна ссылка на видео YouTube');
   let title = 'YouTube track', channel = '';
   try { const r = await fetch(`https://www.youtube.com/oembed?url=https://youtube.com/watch?v=${id}&format=json`); if (r.ok) { const d = await r.json(); title = d.title; channel = d.author_name; } } catch (e) { /* */ }
   try {

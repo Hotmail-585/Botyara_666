@@ -9,8 +9,6 @@
   * { box-sizing:border-box; }
   html, body { margin:0; background:transparent; font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif; color:var(--text); overflow:hidden; }
   #yt { position:absolute; left:-9999px; top:0; width:2px; height:2px; }
-  #ym { position:fixed; right:8px; bottom:8px; width:min(440px,calc(100vw - 16px)); height:180px; border:0; border-radius:8px; background:#fff; z-index:5; }
-  #ym[hidden] { display:none; }
   /* Список как в Tune2Live: узкие полосы по ширине текста, дальше по очереди — прозрачнее */
   #list { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:8px; max-width:100%; transition:opacity .4s; }
   #list.hidden { opacity:0; }
@@ -30,8 +28,6 @@
 </head>
 <body>
 <div id="yt"></div>
-<iframe id="sc" title="SoundCloud" allow="autoplay" src="about:blank" style="position:absolute;left:-9999px;top:0;width:100px;height:100px;border:0"></iframe>
-<iframe id="ym" title="Яндекс Музыка" allow="autoplay; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" src="about:blank" hidden></iframe>
 <div id="list" class="hidden"></div>
 <div id="msg"></div>
 
@@ -68,7 +64,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 // ───── виджет: список как у Tune2Live ─────
 const seen = new Set();
-const thumbOf = (i) => (i.src === 'sc' ? String(i.thumb || '') : i.src === 'ym' ? '' : `https://i.ytimg.com/vi/${encodeURIComponent(i.id)}/mqdefault.jpg`);
+const thumbOf = (i) => `https://i.ytimg.com/vi/${encodeURIComponent(i.id)}/mqdefault.jpg`;
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function applyWidget(w) {
   w = w || {};
@@ -120,66 +116,13 @@ function loadYtApi() {
     });
   };
 }
-// ───── SoundCloud (Widget API) ─────
-let scw = null, scApiLoading = false, scPos = 0, scDur = 0, scWanted = null, scSeq = 0;
-let maxDurMin = 10;
-const scUrlOf = (item) => String(item.url || '').startsWith('https://') ? item.url : `https://api.soundcloud.com/tracks/${String(item.id).slice(2)}`;
-function loadScApi() {
-  if (scApiLoading) return; scApiLoading = true;
-  const s = document.createElement('script'); s.src = 'https://w.soundcloud.com/player/api.js';
-  s.onload = () => { if (scWanted) { const it = scWanted; scWanted = null; startSc(it); } };
-  s.onerror = () => { scApiLoading = false; if (cur) { showMsg('Не удалось загрузить плеер SoundCloud (он открывается в вашей сети?), пропускаю трек.'); finish('error'); } };
-  document.head.appendChild(s);
-}
-function startSc(item) {
-  cur = { item };
-  if (!window.SC || !window.SC.Widget) { scWanted = item; loadScApi(); return; }
-  const seq = ++scSeq; scPos = 0; scDur = 0;
-  const frame = $('sc');
-  if (!scw) {
-    frame.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(scUrlOf(item)) + '&auto_play=true&visual=false';
-    scw = window.SC.Widget(frame);
-    const E = window.SC.Widget.Events;
-    scw.bind(E.READY, () => { try { scw.setVolume(volume); } catch (e) { /* */ } afterScLoad(seq); });
-    scw.bind(E.PLAY, () => { if (cur && (paused || stopped)) try { scw.pause(); } catch (e) { /* */ } });
-    scw.bind(E.PLAY_PROGRESS, (d) => { scPos = (d.currentPosition || 0) / 1000; });
-    scw.bind(E.FINISH, () => { if (cur && cur.item.src === 'sc') finish('played'); });
-    scw.bind(E.ERROR, () => { if (cur && cur.item.src === 'sc') { showMsg('SoundCloud не смог проиграть этот трек, пропускаю.'); finish('error'); } });
-    return;
-  }
-  scw.load(scUrlOf(item), { auto_play: true, visual: false, callback: () => { try { scw.setVolume(volume); } catch (e) { /* */ } afterScLoad(seq); } });
-}
-function afterScLoad(seq) {
-  try {
-    scw.getDuration((ms) => {
-      if (seq !== scSeq || !cur || cur.item.src !== 'sc') return;
-      scDur = (ms || 0) / 1000;
-      if (maxDurMin > 0 && scDur > maxDurMin * 60) { showMsg(`Трек SoundCloud длиннее ${maxDurMin} мин, пропускаю.`, true); finish('skipped'); }
-    });
-  } catch (e) { /* */ }
-}
 function startYt(item) {
-  if (item.src === 'ym') {
-    try { if (ytReady) ytPlayer.stopVideo(); } catch (e) { /* */ }
-    try { if (scw) scw.pause(); } catch (e) { /* */ }
-    const frame = $('ym');
-    frame.hidden = false;
-    frame.src = /^https:\/\/music\.yandex\.(?:ru|by|kz|com)\/iframe\/#track\/\d+(?:\/\d+)?$/.test(item.url || '')
-      ? item.url : `https://music.yandex.ru/iframe/#track/${encodeURIComponent(item.yandexTrackId || '')}${item.yandexAlbumId ? `/${encodeURIComponent(item.yandexAlbumId)}` : ''}`;
-    cur = { item };
-    showMsg('Яндекс Музыка: запуск, пауза и громкость — во встроенном плеере; следующий трек — кнопкой ⏭ в панели.', true);
-    return;
-  }
-  $('ym').hidden = true; $('ym').src = 'about:blank';
-  if (item.src === 'sc') { startSc(item); return; }
   cur = { item };
   if (ytReady) ytPlayer.loadVideoById(item.id); else { ytWanted = item.id; loadYtApi(); }
 }
 function stopPlayers() {
   try { if (ytReady) ytPlayer.stopVideo(); } catch (e) { /* */ }
-  try { if (scw) scw.pause(); } catch (e) { /* */ }
-  try { $('ym').hidden = true; $('ym').src = 'about:blank'; } catch (e) { /* */ }
-  ytWanted = null; scWanted = null; scSeq++;
+  ytWanted = null;
 }
 
 // ───── очередь ─────
@@ -265,12 +208,10 @@ function maybeFallback() {
 // ───── команды управления ─────
 function position() {
   if (!cur) return { pos: 0, dur: 0 };
-  if (cur.item.src === 'ym') return { pos: 0, dur: 0 };
-  if (cur.item.src === 'sc') return { pos: scPos, dur: scDur };
   try { if (ytReady) return { pos: ytPlayer.getCurrentTime() || 0, dur: ytPlayer.getDuration() || 0 }; } catch (e) { /* */ }
   return { pos: 0, dur: 0 };
 }
-function seekTo(sec) { try { if (cur && cur.item.src === 'sc') { if (scw) scw.seekTo(Math.max(0, sec) * 1000); } else if (ytReady && cur) ytPlayer.seekTo(Math.max(0, sec), true); } catch (e) { /* */ } }
+function seekTo(sec) { try { if (ytReady && cur) ytPlayer.seekTo(Math.max(0, sec), true); } catch (e) { /* */ } }
 
 async function doSkipIdle() {               // «пропустить», пока ничего не играет
   const it = items[0]; if (!it) return;
@@ -294,15 +235,13 @@ onValue(P('control'), (snap) => {
   const c = snap.val() || {};
   volume = Number.isFinite(c.volume) ? c.volume : 50;
   try { if (ytReady) ytPlayer.setVolume(volume); } catch (e) { /* */ }
-  try { if (scw) scw.setVolume(volume); } catch (e) { /* */ }
   const wasPaused = paused, wasStopped = stopped;
   paused = c.paused === true; stopped = c.stopped === true;
   if (stopped && !wasStopped) { returnCurrent(); }
   else if (!stopped && wasStopped) { tick(); }
   if (paused !== wasPaused && cur) {
     try {
-      if (cur.item.src === 'sc') { if (scw) { if (paused) scw.pause(); else scw.play(); } }
-      else if (ytReady) { if (paused) ytPlayer.pauseVideo(); else ytPlayer.playVideo(); }
+      if (ytReady) { if (paused) ytPlayer.pauseVideo(); else ytPlayer.playVideo(); }
     } catch (e) { /* */ }
   }
   if (lastCmd === null) lastCmd = c.cmd ? c.cmd.n : 0;
@@ -317,14 +256,6 @@ onValue(P('bans'), (s) => { bans = s.val() || {}; });
 
 // ───── прогресс и состояние для панелей ─────
 setInterval(() => { const { pos, dur } = position(); const f = $('fill'); if (f) f.style.width = dur ? Math.min(100, pos / dur * 100) + '%' : '0'; const t = $('time'); if (t) t.textContent = dur ? `${mmss(pos)} / ${mmss(dur)}` : ''; }, 500);
-// Страховка для SoundCloud: если трек дошёл до конца, а событие FINISH не пришло, считаем его сыгранным
-let scLast = -1, scStuck = 0;
-setInterval(() => {
-  if (!cur || cur.item.src !== 'sc' || paused || stopped || !scDur) { scLast = -1; scStuck = 0; return; }
-  if (scPos >= scDur - 2 && scPos === scLast) scStuck += 1; else scStuck = 0;
-  scLast = scPos;
-  if (scStuck >= 3) { scStuck = 0; finish('played'); }
-}, 1000);
 let lastState = '';
 setInterval(() => {
   const { pos, dur } = position();
