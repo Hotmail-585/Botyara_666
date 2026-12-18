@@ -8,7 +8,7 @@ import { getLang, setLang, locale, t } from './i18n.js';
 import { config } from './config.js';
 import { initFx } from './fx.js?v=stars-only-always-20261210';
 import { CHANGELOG } from './changelog.js';
-import { initMusic, consumeMusicReturn } from './music-ui.js?v=music-rewards-20261218';
+import { initMusic, consumeMusicReturn } from './music-ui.js?v=music-rewards-20261218b';
 import {
   LIMITS, TOKEN_PATTERN,
   validateValorantName, validateTag, validateRegion, validateCommandName,

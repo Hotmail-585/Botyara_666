@@ -36,7 +36,7 @@ export function initMusic(opts) {
   if (started) { for (const f of offs) { try { f(); } catch { /* */ } } offs = []; for (const t of timers) clearInterval(t); timers = []; key = null; cfg = {}; queue = []; control = {}; plays = {}; bans = { users: {}, tracks: {} }; fb = {}; playlists = {}; status = null; $('gate').hidden = false; $('gate').textContent = 'Загрузка…'; $('app').hidden = true; }
   started = id;
   isOwner = opts.isOwner !== false;
-  isAdmin = opts.isAdmin === true; actorNick = opts.actorNick || ''; mods = Array.isArray(opts.mods) ? opts.mods : [];
+  isAdmin = opts.isAdmin === true; actorNick = opts.actorNick || '';
   uid = opts.uid; nick = opts.nick; REDIRECT = opts.redirect; pendingReturn = opts.ret || null;
   clientIdReady = getPublicConfig().then((pub) => {
     if (typeof pub.twitchClientId === 'string' && /^[a-z0-9]{20,40}$/i.test(pub.twitchClientId)) CLIENT_ID = pub.twitchClientId;
@@ -109,10 +109,6 @@ function renderRewardPermission() {
   $('rewardsRefresh').hidden = !allowed;
   $('rewardsMsg').textContent = allowed ? '' : 'Управлять наградами может владелец, администратор сайта или назначенный главный модератор.';
   $('rewardsList').hidden = !allowed;
-  const select = $('rewardLead'); if (!select) return;
-  const current = rewardLead;
-  select.innerHTML = '<option value="">Не назначен</option>' + mods.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
-  select.value = mods.includes(current) ? current : '';
 }
 
 function rewardRequest(action, extra = {}) {
