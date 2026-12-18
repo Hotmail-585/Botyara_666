@@ -182,6 +182,7 @@
           <button class="navbtn" type="button" data-nav="games"><svg class="ico" aria-hidden="true"><use href="#i-dice"/></svg><span>Игры</span></button>
           <button class="navbtn" type="button" data-nav="pred"><svg class="ico" aria-hidden="true"><use href="#i-crystal"/></svg><span>Предсказания</span></button>
           <button class="navbtn" type="button" data-nav="music" hidden><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg><span>Музыка</span></button>
+          <button class="navbtn" type="button" data-nav="rewards"><svg class="ico" aria-hidden="true"><use href="#i-crystal"/></svg><span>Награды Twitch</span></button>
           <div id="navGroupManage" class="navgroup">Управление</div>
           <button class="navbtn" type="button" data-nav="mods"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg><span>Модераторы</span></button>
           <button id="navMore" class="navbtn navmore" type="button" aria-expanded="false" aria-controls="sideNav"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Ещё</span></button>
@@ -526,6 +527,10 @@
         <h2>Модераторы кабинета</h2>
         <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="muted">Добавьте человека по нику Twitch, и он сможет войти на этот сайт под своим аккаунтом (вход через Twitch) и управлять вашим ботом: команды, авто-сообщения, аккаунты Valorant, игры, кнопка «Тест». Удалить канал и управлять списком модераторов может только владелец.</p></details>
         <ul id="modList" class="list"></ul>
+        <div id="mu-rewardLeadBox" class="row gap" hidden>
+          <label class="field grow"><span>Главный модератор наград Twitch</span><select id="mu-rewardLead"></select></label>
+          <button class="btn" id="mu-rewardLeadSave" type="button">Назначить</button><span id="mu-rewardLeadMsg" class="mute"></span>
+        </div>
         <p id="modEmpty" class="empty" hidden>Модераторов пока нет.</p>
         <form id="modForm" class="row gap end" novalidate>
           <label class="field grow">
@@ -540,6 +545,7 @@
           </div>
 
           <!-- Музыка (только владелец канала) -->
+          <div id="panel-rewards" class="panel" data-panel="rewards" hidden><div id="mu-rewardsGate" class="card">Загрузка наград Twitch…</div></div>
           <div id="panel-music" class="panel" data-panel="music" hidden>
             <div id="mu-gate" class="card">Загрузка…</div>
             <div id="mu-app" hidden>
@@ -570,10 +576,6 @@
                     <div class="card">
                       <h2>Награды канала Twitch</h2>
                       <p class="mute">Добавлять и менять награды может владелец канала, администратор сайта и главный модератор. Запросы выполняются от имени подключённого аккаунта стримера.</p>
-                      <div id="mu-rewardLeadBox" class="row" hidden>
-                        <label>Главный модератор <select id="mu-rewardLead"></select></label>
-                        <button class="b g" id="mu-rewardLeadSave">Назначить</button><span id="mu-rewardLeadMsg" class="mute"></span>
-                      </div>
                       <div class="row"><button class="b g" id="mu-rewardsRefresh">Обновить награды</button><span id="mu-rewardsMsg" class="mute"></span></div>
                       <div id="mu-rewardsList"></div>
                       <h3 id="mu-rewardFormTitle">Добавить награду</h3>

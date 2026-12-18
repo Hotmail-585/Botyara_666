@@ -33,7 +33,7 @@ const PRED_STATE_KEY = 'twitch_pred_state';
 const TAB_KEY = 'bot_tab';
 const BASE_TITLE = document.title;
 const PANEL_KEY = 'bot_panel';
-const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'filters', 'games', 'points', 'pred', 'shop', 'music', 'mods'];
+const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'filters', 'games', 'points', 'pred', 'shop', 'music', 'rewards', 'mods'];
 const ADMIN_TICK_MS = 15 * 1000;
 const PERM_HINT = 'Сервер отклонил действие. Проверьте, что бот обновлён до последней версии (файл database.rules.json) и что ваш ник есть в ADMINS бота.';
 const LIMIT_FIELDS = [
@@ -92,6 +92,8 @@ function freshState() {
     unsubAccess: null,
     mods: null,                // модераторы выбранного канала (channelMods/{канал}), для владельца канала и владельца бота
     unsubMods: null,
+    rewardLead: '',
+    unsubRewardLead: null,
     testing: false,            // идёт тест: ждём ответ бота
     // меню кабинета, очки и магазин
     panel: loadPanel(),
@@ -486,7 +488,9 @@ function subscribeMods() {
   const sid = S.id;
   const nick = S.active;
   try { S.unsubMods?.(); } catch { /* */ }
+  try { S.unsubRewardLead?.(); } catch { /* */ }
   S.mods = null;
+  S.rewardLead = '';
   S.unsubMods = onValue(
     ref(db, `channelMods/${nick}`),
     (snap) => {
@@ -501,6 +505,11 @@ function subscribeMods() {
       renderMods();
     },
   );
+  if (canManage()) S.unsubRewardLead = onValue(ref(db, `channelRewardLead/${nick}`), (snap) => {
+    if (!S || S.id !== sid || S.active !== nick) return;
+    S.rewardLead = snap.val() || '';
+    renderMods();
+  });
 }
 
 // Заказы из магазина (всегда) и очки зрителей (когда открыт раздел «Очки») выбранного канала.
@@ -1041,7 +1050,8 @@ function stopAccess() {
   if (!S) return;
   try { S.unsubAccess?.(); } catch { /* */ }
   try { S.unsubMods?.(); } catch { /* */ }
-  S.unsubAccess = S.unsubMods = null;
+  try { S.unsubRewardLead?.(); } catch { /* */ }
+  S.unsubAccess = S.unsubMods = S.unsubRewardLead = null;
   S.access = [];
   S.accessLoaded = false;
   S.mods = null;
@@ -1829,8 +1839,8 @@ function showPanel(name) {
   if (name === 'points' || name === 'overview') { ensurePointsSub(); renderLeaders(); }
   if (name === 'pred') { ensurePredSub(); renderPred(); }
   if (name === 'stats') { ensureStatsSub(); renderChatStats(); }
-  if (name === 'music' && S.nick && S.active) {
-    initMusic({ uid: S.uid, nick: S.active, actorNick: S.nick, isOwner: isOwn(), isAdmin: S.isAdmin, mods: isOwn() ? (S.mods || []) : [], redirect: redirectUri(), ret: isOwn() ? musicRet : null });
+  if ((name === 'music' || name === 'rewards') && S.nick && S.active) {
+    initMusic({ uid: S.uid, nick: S.active, actorNick: S.nick, isOwner: isOwn(), isAdmin: S.isAdmin, redirect: redirectUri(), ret: isOwn() ? musicRet : null });
     musicRet = null;
   }
 }
@@ -2389,6 +2399,24 @@ function renderMods() {
     ]));
   }
   $('modEmpty').hidden = S.mods.length > 0;
+  const leadBox = $('mu-rewardLeadBox');
+  leadBox.hidden = !isOwn() || !S.mods;
+  const leadSelect = $('mu-rewardLead');
+  leadSelect.replaceChildren(new Option('Не назначен', ''), ...S.mods.map((m) => new Option(m, m)));
+  leadSelect.value = S.mods.includes(S.rewardLead) ? S.rewardLead : '';
+  $('mu-rewardLeadSave').onclick = saveRewardLead;
+}
+
+async function saveRewardLead() {
+  if (!isOwn() || !S?.mods) return;
+  const login = $('mu-rewardLead').value;
+  if (login && !S.mods.includes(login)) return;
+  const msg = $('mu-rewardLeadMsg');
+  const ok = await save(() => login
+    ? set(ref(db, `channelRewardLead/${S.active}`), login)
+    : remove(ref(db, `channelRewardLead/${S.active}`)),
+  login ? `Главный модератор назначен: ${login}` : 'Главный модератор снят', PERM_HINT);
+  msg.textContent = ok ? (login ? `Назначен ${login}` : 'Назначение снято') : PERM_HINT;
 }
 
 const MODS_MAX = 20;
@@ -2418,6 +2446,7 @@ async function removeMod(login) {
   await save(() => update(ref(db), {
     [`channelMods/${owner}/${login}`]: null,
     [`modAccess/${login}/${owner}`]: null,
+    ...(S.rewardLead === login ? { [`channelRewardLead/${owner}`]: null } : {}),
   }), `${login} больше не модератор кабинета`, PERM_HINT);
 }
 

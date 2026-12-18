@@ -14,7 +14,7 @@ let CLIENT_ID = '', YT_KEY = '', REDIRECT = '';
 let clientIdReady = Promise.resolve();
 let uid = null, nick = null, key = null, cfg = {}, queue = [], control = {}, plays = {}, bans = { users: {}, tracks: {} }, fb = {}, playlists = {}, status = null;
 let started = null, pendingReturn = null, isOwner = true;
-let isAdmin = false, actorNick = '', mods = [], rewardLead = '', channelRewards = [], editingReward = null;
+let isAdmin = false, actorNick = '', rewardLead = '', channelRewards = [], editingReward = null;
 
 // Ответ Twitch после входа для музыки (?code=&state=). Вызывается из app.js до старта; чужой ответ не трогает.
 export function consumeMusicReturn() {
@@ -48,7 +48,7 @@ export function initMusic(opts) {
       await ensureKey();
       gate.hidden = true; $('app').hidden = false;
       startApp();
-    } catch (e) { gate.textContent = 'Ошибка: ' + e.message; started = null; }
+    } catch (e) { gate.textContent = 'Ошибка: ' + e.message; const rg = document.getElementById('mu-rewardsGate'); if (rg) rg.textContent = 'Ошибка: ' + e.message; started = null; }
   })();
 }
 
@@ -65,7 +65,7 @@ const obsUrl = () => new URL('music-obs.html?k=' + key + '&v=music-rewards-20261
 const dockUrl = () => new URL('music-dock.html?k=' + key + '&v=music-rewards-20261218', REDIRECT || location.href).href;
 
 // ───── вкладки ─────
-const TABS = [['conn', 'Подключение'], ['rewards', 'Награды Twitch'], ['queue', 'Очередь и управление'], ['set', 'Настройки'], ['pl', 'Плейлисты'], ['ban', 'Баны'], ['hist', 'История']];
+const TABS = [['conn', 'Подключение'], ['queue', 'Очередь и управление'], ['set', 'Настройки'], ['pl', 'Плейлисты'], ['ban', 'Баны'], ['hist', 'История']];
 $('tabs').innerHTML = TABS.map(([id, t]) => `<button data-t="${id}">${t}</button>`).join('');
 function showTab(id) {
   document.querySelectorAll('#panel-music .mu-sec').forEach((s) => s.classList.toggle('on', s.id === 'mu-s-' + id));
@@ -74,6 +74,14 @@ function showTab(id) {
 
 
 function startApp() {
+  const rewardsGate = document.getElementById('mu-rewardsGate');
+  if (rewardsGate) rewardsGate.hidden = true;
+  const rewardSection = $('s-rewards');
+  const rewardPanel = document.getElementById('panel-rewards');
+  if (rewardSection && rewardPanel && rewardSection.parentElement !== rewardPanel) {
+    rewardSection.classList.remove('mu-sec');
+    rewardPanel.append(rewardSection);
+  }
   if (!bound) {
     bound = true;
     $('tabs').addEventListener('click', (e) => { if (e.target.dataset.t) showTab(e.target.dataset.t); });
@@ -90,15 +98,12 @@ function startApp() {
   onValue(P('fb'), (s) => { fb = s.val() || {}; renderPlaylists(); });
   onValue(P('playlists'), (s) => { playlists = s.val() || {}; renderPlaylists(); });
   onValue(ref(db, `musicStatus/${nick}`), (s) => { status = s.val(); renderStatus(); });
-  onValue(ref(db, `channelRewardLead/${nick}`), (s) => { rewardLead = s.val() || ''; renderRewardLead(); });
-  if (isOwner) onValue(ref(db, `channelMods/${nick}`), (s) => { mods = Object.keys(s.val() || {}); renderRewardLead(); });
+  onValue(ref(db, `channelRewardLead/${nick}`), (s) => { rewardLead = s.val() || ''; renderRewardPermission(); });
   setupRewardManager();
   bindPlayer(); setupSettings(); setupPlaylists(); setupBans(); setupAuth();
 }
 
-function renderRewardLead() {
-  const box = $('rewardLeadBox'); if (!box) return;
-  box.hidden = !isOwner;
+function renderRewardPermission() {
   const allowed = isOwner || isAdmin || actorNick === rewardLead;
   $('rewardForm').hidden = !allowed;
   $('rewardsRefresh').hidden = !allowed;
@@ -126,15 +131,7 @@ function showRewardError(code) {
 }
 
 function setupRewardManager() {
-  renderRewardLead();
-  $('rewardLeadSave').onclick = async () => {
-    const v = $('rewardLead').value;
-    try {
-      if (v) await set(ref(db, `channelRewardLead/${nick}`), v);
-      else await remove(ref(db, `channelRewardLead/${nick}`));
-      $('rewardLeadMsg').textContent = v ? `Назначен ${v}` : 'Главный модератор снят';
-    } catch (e) { $('rewardLeadMsg').textContent = e.message; }
-  };
+  renderRewardPermission();
   $('rewardsRefresh').onclick = async () => {
     const msg = $('rewardsMsg'); msg.textContent = 'Загружаю…';
     try {
