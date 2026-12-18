@@ -122,8 +122,9 @@ function rewardRequest(action, extra = {}) {
   });
 }
 
-function showRewardError(code) {
-  return ({ notlinked: 'Сначала владелец канала должен подключить Twitch к боту.', forbidden: 'Нет прав на управление наградами.', denied: 'Twitch отклонил запрос. Проверьте права подключённого аккаунта.', revoked: 'Доступ Twitch отозван: подключите канал заново.', network: 'Нет связи с Twitch.', twitch: 'Twitch не смог выполнить действие.', noaffiliate: 'Для наград нужен статус компаньона или партнёра Twitch.' })[code] || code || 'Неизвестная ошибка.';
+function showRewardError(code, detail = '') {
+  const message = ({ notlinked: 'Сначала владелец канала должен подключить Twitch к боту.', forbidden: 'Нет прав на управление наградами.', denied: 'Twitch запретил это действие.', appownership: 'Эту награду создало другое приложение Twitch. Twitch разрешает изменять и удалять награду только приложению, которое её создало.', reauthorize: 'Переподключите Twitch в разделе «Музыка» под аккаунтом владельца канала и подтвердите доступ к управлению наградами.', invalid: 'Twitch не принял параметры награды.', revoked: 'Доступ Twitch отозван: подключите канал заново.', network: 'Нет связи с Twitch.', twitch: 'Twitch не смог выполнить действие.', noaffiliate: 'Для наград нужен статус компаньона или партнёра Twitch.' })[code] || code || 'Неизвестная ошибка.';
+  return detail ? `${message} (${detail})` : message;
 }
 
 function setupRewardManager() {
@@ -132,7 +133,7 @@ function setupRewardManager() {
     const msg = $('rewardsMsg'); msg.textContent = 'Загружаю…';
     try {
       const r = await rewardRequest('list');
-      if (!r.ok) throw new Error(showRewardError(r.code));
+      if (!r.ok) throw new Error(showRewardError(r.code, r.detail));
       channelRewards = r.rewards || []; renderRewardList(); msg.textContent = `Наград: ${channelRewards.length}`;
     } catch (e) { msg.textContent = e.message; }
   };
@@ -145,7 +146,7 @@ function setupRewardManager() {
       $('rewardPrompt').value = reward.prompt || ''; $('rewardInput').checked = !!reward.is_user_input_required;
       $('rewardFormTitle').textContent = 'Изменить награду'; $('rewardSave').textContent = 'Сохранить'; $('rewardCancel').hidden = false;
     } else if (del && confirm(`Удалить награду «${reward.title}»?`)) {
-      try { const r = await rewardRequest('delete', { rewardId: reward.id }); if (!r.ok) throw new Error(showRewardError(r.code)); await $('rewardsRefresh').click(); }
+      try { const r = await rewardRequest('delete', { rewardId: reward.id }); if (!r.ok) throw new Error(showRewardError(r.code, r.detail)); await $('rewardsRefresh').click(); }
       catch (err) { $('rewardsMsg').textContent = err.message; }
     }
   };
@@ -158,7 +159,7 @@ function setupRewardManager() {
     $('rewardSave').disabled = true; $('rewardsMsg').textContent = 'Сохраняю…';
     try {
       const r = await rewardRequest(editingReward ? 'edit' : 'create', { ...(editingReward ? { rewardId: editingReward.id } : {}), reward });
-      if (!r.ok) throw new Error(showRewardError(r.code));
+      if (!r.ok) throw new Error(showRewardError(r.code, r.detail));
       reset(); await $('rewardsRefresh').click();
     } catch (err) { $('rewardsMsg').textContent = err.message; }
     finally { $('rewardSave').disabled = false; }
