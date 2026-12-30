@@ -475,7 +475,7 @@
                 <button id="predDisconnect" class="btn danger" type="button" hidden>Отключить</button>
               </div>
               <p id="predOwnerNote" class="hint" hidden>Подключить или отключить предсказания может только владелец канала. Модераторы кабинета видят статус.</p>
-              <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="hint">Нужно один раз разрешить боту управлять предсказаниями: откроется страница Twitch с запросом права «channel:manage:predictions». Разрешение можно отозвать здесь или в настройках Twitch (Подключения). Работает только на каналах со статусом партнёра или компаньона Twitch.</p></details>
+              <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="hint">Подключите управление предсказаниями и опросами Twitch. Бот использует это для предсказаний и голосований за матчевый челлендж. Если Twitch уже подключён, нажмите отключить и подключите снова, чтобы выдать новое право channel:manage:polls.</p></details>
             </div>
 
             <div class="card pred-auto-card">
@@ -491,6 +491,8 @@
                 </label>
               </div>
               <p class="hint">Когда канал в эфире, бот откроет предсказание для следующего матча, подведёт итог по данным HenrikDev и подготовит результаты сессии. Проверка матча проходит примерно раз в минуту.</p>
+              <p class="hint">Монеты бота: зритель получает 1 за активность раз в 5 минут. `!forecast win` или `!forecast lose` стоит 1 монету; верный ответ даёт 10 очков лиги. Баланс: `!coins`, таблица: `!league top`.</p>
+              <p class="hint">Матчевый опрос запускает модератор: `!challenge Заголовок | вариант 1 | вариант 2`. Опрос Twitch длится 60 секунд.</p>
             </div>
 
             <div class="card pred-commands-card">
