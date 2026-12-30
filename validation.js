@@ -21,7 +21,7 @@ export const RESERVED_COMMANDS = [
   '!rps', '!love', '!agent', '!map', '!roulette',
   '!команды', '!commands', '!status', '!help', '!list',
   '!addcom', '!editcom', '!delcom', '!addtimer', '!deltimer', '!timer', '!timers',
-  '!pred',
+  '!pred', '!coins', '!botcoins', '!монеты', '!topcoins', '!топмонет', '!challenge', '!челлендж',
 ];
 export const MAX_ACCOUNTS = 5;   // основной + до 4 дополнительных
 
@@ -636,7 +636,7 @@ export function buildTwitchAuthUrl({ clientId, redirectUri, state }) {
 }
 
 // Предсказания Twitch: право и обмен одноразового кода (authorization code flow, секрет знает только бот).
-export const PRED_SCOPE = 'channel:manage:predictions';
+export const PRED_SCOPE = 'channel:manage:predictions channel:manage:polls';
 export const PRED_CODE_PATTERN = /^[A-Za-z0-9]{10,60}$/;
 
 export function parseTwitchQuery(search) {

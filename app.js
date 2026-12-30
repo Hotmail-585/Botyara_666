@@ -8,7 +8,7 @@ import { getLang, setLang, locale, t } from './i18n.js';
 import { config } from './config.js';
 import { initFx } from './fx.js?v=stars-only-always-20261210';
 import { CHANGELOG } from './changelog.js';
-import { initMusic, consumeMusicReturn } from './music-ui.js?v=music-rewards-20261218c';
+import { initMusic, consumeMusicReturn } from './music-ui.js?v=mods-lead-20261230';
 import {
   LIMITS, TOKEN_PATTERN,
   validateValorantName, validateTag, validateRegion, validateCommandName,
@@ -33,7 +33,7 @@ const PRED_STATE_KEY = 'twitch_pred_state';
 const TAB_KEY = 'bot_tab';
 const BASE_TITLE = document.title;
 const PANEL_KEY = 'bot_panel';
-const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'filters', 'games', 'points', 'pred', 'shop', 'music', 'rewards', 'mods'];
+const PANELS = ['overview', 'stats', 'valorant', 'commands', 'timers', 'filters', 'games', 'points', 'pred', 'shop', 'music', 'mods'];
 const ADMIN_TICK_MS = 15 * 1000;
 const PERM_HINT = 'Сервер отклонил действие. Проверьте, что бот обновлён до последней версии (файл database.rules.json) и что ваш ник есть в ADMINS бота.';
 const LIMIT_FIELDS = [
@@ -505,10 +505,16 @@ function subscribeMods() {
       renderMods();
     },
   );
-  if (canManage()) S.unsubRewardLead = onValue(ref(db, `channelRewardLead/${nick}`), (snap) => {
+  S.unsubRewardLead = onValue(ref(db, `channelRewardLead/${nick}`), (snap) => {
     if (!S || S.id !== sid || S.active !== nick) return;
     S.rewardLead = snap.val() || '';
+    if (S.mods === null && (isOwn() || S.isAdmin || S.rewardLead === S.nick)) S.unsubMods = onValue(ref(db, `channelMods/${nick}`), (modsSnap) => {
+      if (!S || S.id !== sid || S.active !== nick) return;
+      S.mods = loginsOf(modsSnap.val(), null);
+      renderMods();
+    });
     renderMods();
+    showPanel(S.panel);
   });
 }
 
@@ -1805,7 +1811,6 @@ function renderDashboard() {
   $('autoPredToggle').checked = ch.autoPred;
   $('autoPredLabel').textContent = ch.autoPred ? 'Включено' : 'Выключено';
   $('autoPredToggle').disabled = !canManage() || !ch.name || !ch.tag;
-  $('matchOverlayLink').href = `session-overlay.html?c=${encodeURIComponent(S.active)}`;
 
   renderModHint();
   renderAccounts(ch);
@@ -1827,20 +1832,20 @@ function renderDashboard() {
 
 function showPanel(name) {
   const panels = [...document.querySelectorAll('.panel')];
-  if (!PANELS.includes(name) || (name === 'mods' && !canManage()) || !panels.some((panel) => panel.dataset.panel === name)) name = 'overview';
+  if (!PANELS.includes(name) || (name === 'mods' && !(canManage() || S?.rewardLead === S?.nick)) || !panels.some((panel) => panel.dataset.panel === name)) name = 'overview';
   S.panel = name;
   for (const p of panels) p.hidden = p.dataset.panel !== name;
   for (const b of document.querySelectorAll('.navbtn')) {
     if (b.dataset.nav === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
-  $('sideNav')?.querySelector('[data-nav="mods"]')?.toggleAttribute('hidden', !canManage());
+  $('sideNav')?.querySelector('[data-nav="mods"]')?.toggleAttribute('hidden', !(canManage() || S?.rewardLead === S?.nick));
   $('sideNav')?.querySelector('[data-nav="music"]')?.removeAttribute('hidden');
-  if ($('navGroupManage')) $('navGroupManage').hidden = !canManage();
+  if ($('navGroupManage')) $('navGroupManage').hidden = !(canManage() || S?.rewardLead === S?.nick);
   if (name === 'points' || name === 'overview') { ensurePointsSub(); renderLeaders(); }
   if (name === 'pred') { ensurePredSub(); renderPred(); }
   if (name === 'stats') { ensureStatsSub(); renderChatStats(); }
-  if ((name === 'music' || name === 'rewards') && S.nick && S.active) {
-    initMusic({ uid: S.uid, nick: S.active, actorNick: S.nick, isOwner: isOwn(), isAdmin: S.isAdmin, redirect: redirectUri(), ret: isOwn() ? musicRet : null });
+  if (name === 'music' && S.nick && S.active) {
+    initMusic({ uid: S.uid, nick: S.active, isOwner: isOwn(), redirect: redirectUri(), ret: isOwn() ? musicRet : null });
     musicRet = null;
   }
 }
@@ -2386,21 +2391,26 @@ async function onGamesChange() {
 function renderMods() {
   const card = $('modsCard');
   const own = canManage();
-  card.hidden = !own || S?.mods === null;
+  const rosterManager = own || S?.rewardLead === S?.nick;
+  card.hidden = !rosterManager || S?.mods === null;
   if (card.hidden) return;
+  $('modsCard').querySelector('details.info').hidden = !own;
   const list = $('modList');
   list.replaceChildren();
   for (const login of S.mods) {
+    const canRemove = own || (S.rewardLead === S.nick && login !== S.rewardLead);
     list.append(el('li', { class: 'item' }, [
-      el('div', { class: 'item-main' }, [el('div', { class: 'item-name', text: login })]),
-      el('div', { class: 'item-actions' }, [
+      el('div', { class: 'item-main' }, [el('div', { class: 'item-name', text: login + (login === S.rewardLead ? ' · главный модератор' : '') })]),
+      ...(canRemove ? [el('div', { class: 'item-actions' }, [
         el('button', { class: 'btn small danger', type: 'button', text: 'Убрать', onclick: () => removeMod(login) }),
-      ]),
+      ])] : []),
     ]));
   }
   $('modEmpty').hidden = S.mods.length > 0;
   const leadBox = $('mu-rewardLeadBox');
   leadBox.hidden = !isOwn() || !S.mods;
+  $('modForm').hidden = !rosterManager;
+  $('modForm').querySelector('span').textContent = own ? 'Ник на Twitch' : 'Добавить модератора кабинета';
   const leadSelect = $('mu-rewardLead');
   leadSelect.replaceChildren(new Option('Не назначен', ''), ...S.mods.map((m) => new Option(m, m)));
   leadSelect.value = S.mods.includes(S.rewardLead) ? S.rewardLead : '';
@@ -2423,7 +2433,7 @@ const MODS_MAX = 20;
 
 async function onModAdd(ev) {
   ev.preventDefault();
-  if (!canManage() || !S.mods) return;
+  if (!(canManage() || S?.rewardLead === S?.nick) || !S.mods) return;
   const r = validateModLogin($('modName').value);
   if (!r.ok) { setError('modError', r.error); return; }
   if (r.value === S.active) { setError('modError', 'Это сам владелец канала: он и так имеет полный доступ.'); return; }
@@ -2441,7 +2451,7 @@ async function onModAdd(ev) {
 }
 
 async function removeMod(login) {
-  if (!canManage() || !confirm(`Убрать ${login} из модераторов кабинета?`)) return;
+  if (!(canManage() || (S?.rewardLead === S?.nick && login !== S.rewardLead)) || !confirm(`Убрать ${login} из модераторов кабинета?`)) return;
   const owner = S.active;
   await save(() => update(ref(db), {
     [`channelMods/${owner}/${login}`]: null,

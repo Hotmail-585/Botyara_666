@@ -14,7 +14,6 @@ let CLIENT_ID = '', YT_KEY = '', REDIRECT = '';
 let clientIdReady = Promise.resolve();
 let uid = null, nick = null, key = null, cfg = {}, queue = [], control = {}, plays = {}, bans = { users: {}, tracks: {} }, fb = {}, playlists = {}, status = null;
 let started = null, pendingReturn = null, isOwner = true;
-let isAdmin = false, actorNick = '', rewardLead = '', channelRewards = [], editingReward = null;
 
 // Ответ Twitch после входа для музыки (?code=&state=). Вызывается из app.js до старта; чужой ответ не трогает.
 export function consumeMusicReturn() {
@@ -36,7 +35,6 @@ export function initMusic(opts) {
   if (started) { for (const f of offs) { try { f(); } catch { /* */ } } offs = []; for (const t of timers) clearInterval(t); timers = []; key = null; cfg = {}; queue = []; control = {}; plays = {}; bans = { users: {}, tracks: {} }; fb = {}; playlists = {}; status = null; $('gate').hidden = false; $('gate').textContent = 'Загрузка…'; $('app').hidden = true; }
   started = id;
   isOwner = opts.isOwner !== false;
-  isAdmin = opts.isAdmin === true; actorNick = opts.actorNick || '';
   uid = opts.uid; nick = opts.nick; REDIRECT = opts.redirect; pendingReturn = opts.ret || null;
   clientIdReady = getPublicConfig().then((pub) => {
     if (typeof pub.twitchClientId === 'string' && /^[a-z0-9]{20,40}$/i.test(pub.twitchClientId)) CLIENT_ID = pub.twitchClientId;
@@ -48,7 +46,7 @@ export function initMusic(opts) {
       await ensureKey();
       gate.hidden = true; $('app').hidden = false;
       startApp();
-    } catch (e) { gate.textContent = 'Ошибка: ' + e.message; const rg = document.getElementById('mu-rewardsGate'); if (rg) rg.textContent = 'Ошибка: ' + e.message; started = null; }
+    } catch (e) { gate.textContent = 'Ошибка: ' + e.message; started = null; }
   })();
 }
 
@@ -74,20 +72,12 @@ function showTab(id) {
 
 
 function startApp() {
-  const rewardsGate = document.getElementById('mu-rewardsGate');
-  if (rewardsGate) rewardsGate.hidden = true;
-  const rewardSection = $('s-rewards');
-  const rewardPanel = document.getElementById('panel-rewards');
-  if (rewardSection && rewardPanel && rewardSection.parentElement !== rewardPanel) {
-    rewardSection.classList.remove('mu-sec');
-    rewardPanel.append(rewardSection);
-  }
   if (!bound) {
     bound = true;
     $('tabs').addEventListener('click', (e) => { if (e.target.dataset.t) showTab(e.target.dataset.t); });
   }
   showTab('conn');
-  // Подключение Twitch (награды) делает только владелец канала: токен принадлежит его аккаунту
+  // Подключение Twitch выполняет владелец канала, управление плеером доступно модераторам кабинета.
   $('tbtn').hidden = !isOwner;
   if (!isOwner) $('tmsg').textContent = 'Подключить или отключить бота может только владелец канала. Остальное управление доступно вам как модератору.';
   $('obsUrl').textContent = obsUrl(); $('dockUrl').textContent = dockUrl();
@@ -98,78 +88,8 @@ function startApp() {
   onValue(P('fb'), (s) => { fb = s.val() || {}; renderPlaylists(); });
   onValue(P('playlists'), (s) => { playlists = s.val() || {}; renderPlaylists(); });
   onValue(ref(db, `musicStatus/${nick}`), (s) => { status = s.val(); renderStatus(); });
-  onValue(ref(db, `channelRewardLead/${nick}`), (s) => { rewardLead = s.val() || ''; renderRewardPermission(); });
-  setupRewardManager();
   bindPlayer(); setupSettings(); setupPlaylists(); setupBans(); setupAuth();
 }
-
-function renderRewardPermission() {
-  const allowed = isOwner || isAdmin || actorNick === rewardLead;
-  $('rewardForm').hidden = !allowed;
-  $('rewardsRefresh').hidden = !allowed;
-  $('rewardsMsg').textContent = allowed ? '' : 'Управлять наградами может владелец, администратор сайта или назначенный главный модератор.';
-  $('rewardsList').hidden = !allowed;
-}
-
-function rewardRequest(action, extra = {}) {
-  return new Promise(async (resolve, reject) => {
-    const id = rndKey(16); let done = false;
-    const finish = (err, value) => { if (done) return; done = true; off(); clearTimeout(timer); err ? reject(err) : resolve(value); };
-    const off = onValue(ref(db, `musicRewardResults/${uid}`), (s) => { const v = s.val(); if (v?.id === id) finish(null, v); });
-    const timer = setTimeout(() => finish(new Error('Twitch не ответил. Проверьте, подключён ли бот к наградам канала.')), 30000);
-    try { await set(ref(db, `musicRewardRequests/${nick}/${uid}`), { id, action, createdAt: Date.now(), ...extra }); }
-    catch (e) { finish(e); }
-  });
-}
-
-function showRewardError(code, detail = '') {
-  const message = ({ notlinked: 'Сначала владелец канала должен подключить Twitch к боту.', forbidden: 'Нет прав на управление наградами.', denied: 'Twitch запретил это действие.', appownership: 'Эту награду создало другое приложение Twitch. Twitch разрешает изменять и удалять награду только приложению, которое её создало.', reauthorize: 'Переподключите Twitch в разделе «Музыка» под аккаунтом владельца канала и подтвердите доступ к управлению наградами.', invalid: 'Twitch не принял параметры награды.', revoked: 'Доступ Twitch отозван: подключите канал заново.', network: 'Нет связи с Twitch.', twitch: 'Twitch не смог выполнить действие.', noaffiliate: 'Для наград нужен статус компаньона или партнёра Twitch.' })[code] || code || 'Неизвестная ошибка.';
-  return detail ? `${message} (${detail})` : message;
-}
-
-function setupRewardManager() {
-  renderRewardPermission();
-  $('rewardsRefresh').onclick = async () => {
-    const msg = $('rewardsMsg'); msg.textContent = 'Загружаю…';
-    try {
-      const r = await rewardRequest('list');
-      if (!r.ok) throw new Error(showRewardError(r.code, r.detail));
-      channelRewards = r.rewards || []; renderRewardList(); msg.textContent = `Наград: ${channelRewards.length}`;
-    } catch (e) { msg.textContent = e.message; }
-  };
-  $('rewardsList').onclick = async (e) => {
-    const edit = e.target.dataset.edit, del = e.target.dataset.delete;
-    const reward = channelRewards.find((r) => r.id === (edit || del));
-    if (!reward) return;
-    if (edit) {
-      editingReward = reward; $('rewardName').value = reward.title; $('rewardCost').value = reward.cost;
-      $('rewardPrompt').value = reward.prompt || ''; $('rewardInput').checked = !!reward.is_user_input_required;
-      $('rewardFormTitle').textContent = 'Изменить награду'; $('rewardSave').textContent = 'Сохранить'; $('rewardCancel').hidden = false;
-    } else if (del && confirm(`Удалить награду «${reward.title}»?`)) {
-      try { const r = await rewardRequest('delete', { rewardId: reward.id }); if (!r.ok) throw new Error(showRewardError(r.code, r.detail)); await $('rewardsRefresh').click(); }
-      catch (err) { $('rewardsMsg').textContent = err.message; }
-    }
-  };
-  const reset = () => { editingReward = null; $('rewardForm').reset(); $('rewardCost').value = 1000; $('rewardFormTitle').textContent = 'Добавить награду'; $('rewardSave').textContent = 'Добавить награду'; $('rewardCancel').hidden = true; };
-  $('rewardCancel').onclick = reset;
-  $('rewardForm').onsubmit = async (e) => {
-    e.preventDefault();
-    const reward = { title: $('rewardName').value.trim(), cost: Number($('rewardCost').value), prompt: $('rewardPrompt').value.trim(), is_user_input_required: $('rewardInput').checked, is_enabled: true };
-    if (!reward.title || !Number.isInteger(reward.cost) || reward.cost < 1 || reward.cost > 1000000) return;
-    $('rewardSave').disabled = true; $('rewardsMsg').textContent = 'Сохраняю…';
-    try {
-      const r = await rewardRequest(editingReward ? 'edit' : 'create', { ...(editingReward ? { rewardId: editingReward.id } : {}), reward });
-      if (!r.ok) throw new Error(showRewardError(r.code, r.detail));
-      reset(); await $('rewardsRefresh').click();
-    } catch (err) { $('rewardsMsg').textContent = err.message; }
-    finally { $('rewardSave').disabled = false; }
-  };
-}
-
-function renderRewardList() {
-  $('rewardsList').innerHTML = channelRewards.length ? channelRewards.map((r) => `<div class="item"><div class="t"><b>${esc(r.title)}</b><span class="mute">${Number(r.cost)} баллов${r.is_enabled ? '' : ' · выключена'}</span></div><div class="row"><button class="b g" data-edit="${esc(r.id)}">Изменить</button><button class="b g" data-delete="${esc(r.id)}">Удалить</button></div></div>`).join('') : '<div class="mute">Награды не найдены</div>';
-}
-
 async function rotateKey() {
   if (!confirm('Выдать новые ссылки? Старые в OBS перестанут работать, очередь и настройки плеера (баны, плейлисты, настройки наград) будут сброшены.')) return;
   try {

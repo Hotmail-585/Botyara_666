@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=music-rewards-20261218c"></script>
+  <script type="module" src="app.js?v=mods-lead-20261230"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -182,7 +182,6 @@
           <button class="navbtn" type="button" data-nav="games"><svg class="ico" aria-hidden="true"><use href="#i-dice"/></svg><span>Игры</span></button>
           <button class="navbtn" type="button" data-nav="pred"><svg class="ico" aria-hidden="true"><use href="#i-crystal"/></svg><span>Предсказания</span></button>
           <button class="navbtn" type="button" data-nav="music" hidden><svg class="ico" aria-hidden="true"><use href="#i-music"/></svg><span>Музыка</span></button>
-          <button class="navbtn" type="button" data-nav="rewards"><svg class="ico" aria-hidden="true"><use href="#i-crystal"/></svg><span>Награды Twitch</span></button>
           <div id="navGroupManage" class="navgroup">Управление</div>
           <button class="navbtn" type="button" data-nav="mods"><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg><span>Модераторы</span></button>
           <button id="navMore" class="navbtn navmore" type="button" aria-expanded="false" aria-controls="sideNav"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg><span>Ещё</span></button>
@@ -492,11 +491,6 @@
                 </label>
               </div>
               <p class="hint">Когда канал в эфире, бот откроет предсказание для следующего матча, подведёт итог по данным HenrikDev и подготовит результаты сессии. Проверка матча проходит примерно раз в минуту.</p>
-              <div class="pred-overlay-link">
-                <span class="muted">Оверлей итогов</span>
-                <a id="matchOverlayLink" target="_blank" rel="noopener">Открыть страницу ↗</a>
-                <small>Добавьте ссылку в OBS как Browser Source.</small>
-              </div>
             </div>
 
             <div class="card pred-commands-card">
@@ -525,10 +519,10 @@
       <!-- Модераторы кабинета (только владелец канала) -->
       <div id="modsCard" class="card">
         <h2>Модераторы кабинета</h2>
-        <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="muted">Добавьте человека по нику Twitch, и он сможет войти на этот сайт под своим аккаунтом (вход через Twitch) и управлять вашим ботом: команды, авто-сообщения, аккаунты Valorant, игры, кнопка «Тест». Удалить канал и управлять списком модераторов может только владелец.</p></details>
+        <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="muted">Добавьте человека по нику Twitch, и он сможет войти на этот сайт под своим аккаунтом (вход через Twitch) и управлять вашим ботом. Владелец канала может назначить одного главного модератора. Главный модератор может добавлять и убирать обычных модераторов кабинета, но не может менять назначение главного. Удалить канал может только владелец.</p></details>
         <ul id="modList" class="list"></ul>
         <div id="mu-rewardLeadBox" class="row gap" hidden>
-          <label class="field grow"><span>Главный модератор наград Twitch</span><select id="mu-rewardLead"></select></label>
+          <label class="field grow"><span>Главный модератор кабинета</span><select id="mu-rewardLead"></select></label>
           <button class="btn" id="mu-rewardLeadSave" type="button">Назначить</button><span id="mu-rewardLeadMsg" class="mute"></span>
         </div>
         <p id="modEmpty" class="empty" hidden>Модераторов пока нет.</p>
@@ -545,7 +539,6 @@
           </div>
 
           <!-- Музыка (только владелец канала) -->
-          <div id="panel-rewards" class="panel" data-panel="rewards" hidden><div id="mu-rewardsGate" class="card">Загрузка наград Twitch…</div></div>
           <div id="panel-music" class="panel" data-panel="music" hidden>
             <div id="mu-gate" class="card">Загрузка…</div>
             <div id="mu-app" hidden>
@@ -572,22 +565,6 @@
                     </div>
                   </section>
 
-                  <section id="mu-s-rewards" class="mu-sec">
-                    <div class="card">
-                      <h2>Награды канала Twitch</h2>
-                      <p class="mute">Добавлять и менять награды может владелец канала, администратор сайта и главный модератор. Запросы выполняются от имени подключённого аккаунта стримера.</p>
-                      <div class="row"><button class="b g" id="mu-rewardsRefresh">Обновить награды</button><span id="mu-rewardsMsg" class="mute"></span></div>
-                      <div id="mu-rewardsList"></div>
-                      <h3 id="mu-rewardFormTitle">Добавить награду</h3>
-                      <form id="mu-rewardForm" class="grid2">
-                        <label>Название <input id="mu-rewardName" maxlength="45" required></label>
-                        <label>Стоимость в баллах <input id="mu-rewardCost" type="number" min="1" max="1000000" value="1000" required></label>
-                        <label class="wide">Описание <input id="mu-rewardPrompt" maxlength="200"></label>
-                        <label><input id="mu-rewardInput" type="checkbox"> Требовать текст от зрителя</label>
-                        <div class="row"><button class="b" type="submit" id="mu-rewardSave">Добавить награду</button><button class="b g" type="button" id="mu-rewardCancel" hidden>Отмена</button></div>
-                      </form>
-                    </div>
-                  </section>
                   <section id="mu-s-queue" class="mu-sec">
                     <div class="card">
                       <h2>Сейчас</h2>
