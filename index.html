@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=mods-lead-20261230"></script>
+  <script type="module" src="app.js?v=command-catalog-20261230"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -177,6 +177,7 @@
           <button class="navbtn" type="button" data-nav="valorant"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg><span>Valorant</span></button>
           <div class="navgroup">Автоматизация</div>
           <button class="navbtn" type="button" data-nav="commands"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg><span>Команды</span></button>
+          <button class="navbtn" type="button" data-nav="commandlist"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg><span>Все команды</span></button>
           <button class="navbtn" type="button" data-nav="timers"><svg class="ico" aria-hidden="true"><use href="#i-clock"/></svg><span>Авто-сообщения</span></button>
           <div class="navgroup">Зрители</div>
           <button class="navbtn" type="button" data-nav="games"><svg class="ico" aria-hidden="true"><use href="#i-dice"/></svg><span>Игры</span></button>
@@ -350,6 +351,11 @@
               <span>Алиасы (через запятую)</span>
               <input id="cmdAliases" type="text" autocomplete="off" spellcheck="false" placeholder="!ds, !дис">
             </label>
+          </div>
+
+          <div id="panel-commandlist" class="panel" data-panel="commandlist" hidden>
+            <div class="pagehead"><h1>Все команды канала</h1><p>Встроенные и пользовательские команды, сгруппированные по категориям. Команды модераторов отмечены в описании.</p></div>
+            <div id="commandCatalog" class="grid2"></div>
           </div>
           <details class="info"><summary title="Подробнее" aria-label="Подробнее">i</summary><p class="hint">Кулдаун общий для всего чата (0: без ограничений, пусто: 5 секунд). Стример и модераторы проходят проверку «кто может вызывать» всегда. «Подписчики и выше» включает VIP, модераторов и стримера.</p></details>
           <div id="cmdPreview" class="preview" aria-label="Предпросмотр в чате" hidden></div>
