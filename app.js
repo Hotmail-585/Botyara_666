@@ -2290,14 +2290,33 @@ function renderCommandCatalog(ch) {
   if (!root) return;
   root.replaceChildren();
   for (const [title, rows] of COMMAND_CATALOG) {
-    const card = el('section', { class: 'card' }, [el('h2', { text: title }), el('ul', { class: 'list' }, rows.map(([name, desc]) =>
-      el('li', { class: 'item' }, [el('div', { class: 'item-main' }, [el('div', { class: 'item-name', text: name }), el('div', { class: 'item-text', text: desc })])])))]);
+    const items = rows.map(([name, desc]) => {
+      const body = el('div', { class: 'item-main' }, [
+        el('div', { class: 'item-name', text: name }),
+        el('div', { class: 'item-text', text: desc }),
+      ]);
+      return el('li', { class: 'item' }, [body]);
+    });
+    const card = el('section', { class: 'card' }, [
+      el('h2', { text: title }),
+      el('ul', { class: 'list' }, items),
+    ]);
     root.append(card);
   }
   const custom = ch.commands || [];
-  root.append(el('section', { class: 'card' }, [el('h2', { text: `Пользовательские команды (${custom.length})` }),
-    custom.length ? el('ul', { class: 'list' }, custom.map(([name, text]) => el('li', { class: 'item' }, [el('div', { class: 'item-main' }, [el('div', { class: 'item-name', text: name }), el('div', { class: 'item-text', text })])]))
-      : el('p', { class: 'empty', text: 'В этом канале ещё нет пользовательских команд.' })]));
+  const customContent = custom.length
+    ? el('ul', { class: 'list' }, custom.map(([name, text]) => {
+      const body = el('div', { class: 'item-main' }, [
+        el('div', { class: 'item-name', text: name }),
+        el('div', { class: 'item-text', text }),
+      ]);
+      return el('li', { class: 'item' }, [body]);
+    }))
+    : el('p', { class: 'empty', text: 'В этом канале ещё нет пользовательских команд.' });
+  root.append(el('section', { class: 'card' }, [
+    el('h2', { text: `Пользовательские команды (${custom.length})` }),
+    customContent,
+  ]));
 }
 
 function renderTimers(ch) {
