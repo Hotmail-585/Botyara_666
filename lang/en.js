@@ -1,5 +1,11 @@
 // Словарь интерфейса: English. Ключ = русский текст, значение = перевод. Правила в i18n.js.
 export default {
+ "Бейджи Twitch": "Twitch badges",
+ "Стример": "Broadcaster",
+ "Модератор": "Moderator",
+ "Подписчик": "Subscriber",
+ "Основатель": "Founder",
+ "Партнёр": "Partner",
  "Найти команду": "Find a command",
  "Например, !rank или прогноз": "For example, !rank or prediction",
  "Категория": "Category",

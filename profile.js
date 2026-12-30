@@ -40,7 +40,13 @@ function renderProfile(p) {
   $('pfProfile').hidden = false;
   $('pfName').textContent = p.user;
   $('pfChanName').textContent = p.chan;
-  $('pfAvatar').textContent = p.user.charAt(0).toUpperCase();
+  const avatar = $('pfAvatar');
+  avatar.replaceChildren();
+  if (p.avatar) avatar.append(h('img', { src: p.avatar, alt: '', referrerpolicy: 'no-referrer' }));
+  else avatar.textContent = p.user.charAt(0).toUpperCase();
+  const badgeNames = { broadcaster: 'Стример', moderator: 'Модератор', vip: 'VIP', subscriber: 'Подписчик', founder: 'Основатель', bits: 'Cheer', premium: 'Prime', partner: 'Партнёр' };
+  const badges = Array.isArray(p.badges) ? p.badges : [];
+  $('pfBadges').replaceChildren(...badges.map((b) => h('span', { class: 'pf-badge', text: `${badgeNames[b.key] || b.key}${b.key === 'subscriber' || b.key === 'bits' ? ` ${b.version}` : ''}` })));
   document.title = `${p.user}: профиль`;
   const rk = $('pfRank');
   rk.hidden = !p.rank;
