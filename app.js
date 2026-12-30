@@ -2297,7 +2297,7 @@ function renderCommandCatalog(ch) {
       ]);
       return el('li', { class: 'item' }, [body]);
     });
-    const card = el('section', { class: 'card' }, [
+    const card = el('section', { class: 'card command-category', 'data-category': title }, [
       el('h2', { text: title }),
       el('ul', { class: 'list' }, items),
     ]);
@@ -2313,10 +2313,32 @@ function renderCommandCatalog(ch) {
       return el('li', { class: 'item' }, [body]);
     }))
     : el('p', { class: 'empty', text: 'В этом канале ещё нет пользовательских команд.' });
-  root.append(el('section', { class: 'card' }, [
+  root.append(el('section', { class: 'card command-category', 'data-category': 'Пользовательские команды' }, [
     el('h2', { text: `Пользовательские команды (${custom.length})` }),
     customContent,
   ]));
+  const select = $('commandCategory');
+  if (select) {
+    const selected = select.value || 'all';
+    select.replaceChildren(new Option('Все категории', 'all'), ...[...COMMAND_CATALOG.map(([name]) => name), 'Пользовательские команды'].map((name) => new Option(name, name)));
+    select.value = [...select.options].some((o) => o.value === selected) ? selected : 'all';
+  }
+  const applyFilter = () => {
+    const query = ($('commandSearch')?.value || '').trim().toLocaleLowerCase();
+    const category = $('commandCategory')?.value || 'all';
+    let visible = 0;
+    for (const card of root.querySelectorAll('.command-category')) {
+      const show = (category === 'all' || card.dataset.category === category) && (!query || card.textContent.toLocaleLowerCase().includes(query));
+      card.hidden = !show;
+      if (show) visible++;
+    }
+    if ($('commandCount')) $('commandCount').textContent = `${visible} категорий · ${COMMAND_CATALOG.reduce((n, [, rows]) => n + rows.length, 0) + custom.length} команд`;
+  };
+  const search = $('commandSearch');
+  const category = $('commandCategory');
+  if (search && search.dataset.bound !== 'true') { search.dataset.bound = 'true'; search.addEventListener('input', applyFilter); }
+  if (category && category.dataset.bound !== 'true') { category.dataset.bound = 'true'; category.addEventListener('change', applyFilter); }
+  applyFilter();
 }
 
 function renderTimers(ch) {

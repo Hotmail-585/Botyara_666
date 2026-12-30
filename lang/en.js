@@ -1,5 +1,10 @@
 // Словарь интерфейса: English. Ключ = русский текст, значение = перевод. Правила в i18n.js.
 export default {
+ "Найти команду": "Find a command",
+ "Например, !rank или прогноз": "For example, !rank or prediction",
+ "Категория": "Category",
+ "Все категории": "All categories",
+ "{0} категорий · {1} команд": "{0} categories · {1} commands",
  "Все команды": "All commands",
  "Все команды канала": "All channel commands",
  "Встроенные и пользовательские команды, сгруппированные по категориям. Команды модераторов отмечены в описании.": "Built-in and custom commands grouped by category. Moderator-only commands are marked in their descriptions.",

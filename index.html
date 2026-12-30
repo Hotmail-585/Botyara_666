@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="style.css?v=stats-no-wizebot-20261213">
   <link rel="stylesheet" href="admin.css?v=admin-logs-20261213">
   <link rel="stylesheet" href="theme.css?v=dashboard-theme-cards-20261212">
-  <link rel="stylesheet" href="layout.css?v=dashboard-ui-20261212">
+  <link rel="stylesheet" href="layout.css?v=commands-catalog-grid-20261230">
   <script>
     // Если страница не запустилась (на GitHub залиты не все файлы или в браузере остались старые), показываем код вместо пустого экрана
     setTimeout(function () {
@@ -26,7 +26,7 @@
       document.body.appendChild(d);
     }, 10000);
   </script>
-  <script type="module" src="app.js?v=command-catalog-fix2-20261230"></script>
+  <script type="module" src="app.js?v=command-catalog-grid-20261230"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -368,7 +368,12 @@
 
           <div id="panel-commandlist" class="panel" data-panel="commandlist" hidden>
             <div class="pagehead"><h1>Все команды канала</h1><p>Встроенные и пользовательские команды, сгруппированные по категориям. Команды модераторов отмечены в описании.</p></div>
-            <div id="commandCatalog" class="grid2"></div>
+            <div class="catalog-toolbar">
+              <label class="field"><span>Найти команду</span><input id="commandSearch" type="search" placeholder="Например, !rank или прогноз"></label>
+              <label class="field"><span>Категория</span><select id="commandCategory"><option value="all">Все категории</option></select></label>
+              <span id="commandCount" class="catalog-count"></span>
+            </div>
+            <div id="commandCatalog"></div>
           </div>
 
           <!-- Авто-сообщения -->
